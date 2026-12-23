@@ -144,3 +144,9 @@ Changes to scoring inputs also require updating the test-set lock.
    extra, a new output directory outside the checkout and source, `--source DIR` and
    `--harness-version` followed by the full harness commit ID. It writes both packages
    and a new `dataset.lock.json`. Review the pin for the corresponding harness release.
+
+## License
+
+EIP Bench dedicates its original dataset content to the public domain under
+[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+Upstream code retains its own license. The harness uses the [MIT license](../LICENSE).

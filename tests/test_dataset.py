@@ -4,6 +4,7 @@ import json
 import re
 
 import pytest
+import yaml
 
 from eip_bench import config as C
 from eip_bench import dataset as D
@@ -89,6 +90,15 @@ def release(tmp_path, monkeypatch):
         yield out
     finally:
         C._index.cache_clear()
+
+
+def test_dataset_cards_declare_cc0(release):
+    for part in ("public", "private"):
+        _, header, body = (release / part / "README.md").read_text().split("---\n", 2)
+        assert yaml.safe_load(header)["license"] == "cc0-1.0"
+        assert "[CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/)" in body
+        assert "Upstream code retains its own license." in body
+        assert "needs licensing review" not in body
 
 
 def test_offline_round_trip(release):

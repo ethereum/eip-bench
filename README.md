@@ -25,4 +25,4 @@ uv run --frozen python -m eip_bench run --tasks access-list-cap --harness codex 
 
 Use the printed log path with `uv run --frozen python -m eip_bench report PATH.eval`.
 
-[MIT license](LICENSE)
+[Harness license (MIT)](LICENSE) · [Dataset license (CC0 1.0 Universal)](docs/dataset.md#license)

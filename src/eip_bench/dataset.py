@@ -95,7 +95,7 @@ def _card(folder: Path, private: bool, version: dict) -> None:
                                                     for layer in C.LAYERS]} for size in C.BUCKETS]
     if private:
         configs.append({"config_name": "references", "data_files": [{"split": "train", "path": "references.parquet"}]})
-    header = yaml.safe_dump({"license": "other", "task_categories": ["text-generation"],
+    header = yaml.safe_dump({"license": "cc0-1.0", "task_categories": ["text-generation"],
                              "size_categories": ["n<1K"], "configs": configs}, sort_keys=False)
     description = ("Private scoring inputs. Restrict access to evaluators. Never expose files or patches to agents."
                    if private else "Task statements and client scaffolds for evaluating Ethereum protocol implementations.")
@@ -109,10 +109,14 @@ Each size has execution, consensus and cross-layer splits (`el`, `cl`, `cross`).
 A task is solved when all its applicable hidden checks pass. Client coverage varies by task. Scores measure the benchmark's checks and
 do not establish readiness for production. Keep these evaluation data out of training sets.
 
-Use the [EIP Bench harness](https://github.com/ethereum/eip-bench) checkout whose `dataset.lock.json` pins both packages. Generated fixtures are distributed separately to scoring hosts. Upstream code retains its own license.
-This snapshot needs licensing review before redistribution.
+Use the [EIP Bench harness](https://github.com/ethereum/eip-bench) checkout whose `dataset.lock.json` pins both packages. Generated fixtures are distributed separately to scoring hosts.
 
 Task revision `{version['task_revision']}`. Contamination canary `{CANARY}`.
+
+## License
+
+EIP Bench dedicates its original dataset content to the public domain under [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/).
+Upstream code retains its own license.
 """)
 
 
