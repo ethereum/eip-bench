@@ -1,0 +1,90 @@
+From af9adf6f8bda9740b551432147fd20b7a016799d Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sat, 28 Nov 2026 16:00:00 +0100
+Subject: [PATCH] State-test runner: transaction types and receipt fields an
+ EIP adds
+
+A typed transaction of a type the fixture fields cannot build is an error,
+not a compile error; the receipt literals take a default for a new field.
+---
+ crates/eest/src/blockchaintest/execute.rs |  4 ++++
+ crates/eest/src/tx.rs                     | 22 +++++++++++++++++-----
+ 2 files changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/crates/eest/src/blockchaintest/execute.rs b/crates/eest/src/blockchaintest/execute.rs
+index 0b24fca..79c7150 100644
+--- a/crates/eest/src/blockchaintest/execute.rs
++++ b/crates/eest/src/blockchaintest/execute.rs
+@@ -754,6 +754,8 @@ fn execute_block<'a>(
+                             status: Eip658Value::PostState(*root),
+                             cumulative_gas_used: receipt.cumulative_gas_used(),
+                             logs: receipt.logs().to_vec(),
++                            // eip-bench: a field an EIP adds to the receipt keeps its default.
++                            ..Default::default()
+                         };
+                         ReceiptEnvelope::from_typed(receipt.tx_type(), receipt_root.with_bloom())
+                     })
+@@ -905,6 +907,8 @@ impl ReceiptBuilder for HarnessReceiptBuilder {
+             status: Eip658Value::Eip658(result.is_success()),
+             cumulative_gas_used,
+             logs: result.logs,
++            // eip-bench: a field an EIP adds to the receipt keeps its default.
++            ..Default::default()
+         };
+         let receipt = if self.compute_bloom {
+             receipt.with_bloom()
+diff --git a/crates/eest/src/tx.rs b/crates/eest/src/tx.rs
+index aa3a126..2e3d31c 100644
+--- a/crates/eest/src/tx.rs
++++ b/crates/eest/src/tx.rs
+@@ -138,7 +138,7 @@ pub(crate) fn build_recovered_tx(
+ ) -> Result<RecoveredTxEnvelope, TxBuildError> {
+     let tx = consensus_tx(fields)?;
+     let caller = tx_caller(&tx, signer)?;
+-    Ok(recovered_envelope(tx, caller))
++    recovered_envelope(tx, caller)
+ }
+ 
+ /// Builds a fixture transaction like [`build_recovered_tx`], also returning it signed with
+@@ -151,7 +151,7 @@ pub(crate) fn build_signed_recovered_tx(
+     let tx = consensus_tx(fields)?;
+     let caller = tx_caller(&tx, signer)?;
+     let signed = tx.clone().into_signed(signature).into();
+-    Ok((recovered_envelope(tx, caller), signed))
++    Ok((recovered_envelope(tx, caller)?, signed))
+ }
+ 
+ fn consensus_tx(fields: TxFields) -> Result<TypedTransaction, TxBuildError> {
+@@ -309,14 +309,26 @@ pub(crate) fn recover_address(private_key: &[u8]) -> Option<Address> {
+     Some(Address::from_raw_public_key(&public_key.as_bytes()[1..]))
+ }
+ 
+-fn recovered_envelope(tx: TypedTransaction, caller: Address) -> RecoveredTxEnvelope {
+-    match tx {
++fn recovered_envelope(
++    tx: TypedTransaction,
++    caller: Address,
++) -> Result<RecoveredTxEnvelope, TxBuildError> {
++    Ok(match tx {
+         TypedTransaction::Legacy(tx) => Recovered::new_unchecked(TxEnvelope::Legacy(tx), caller),
+         TypedTransaction::Eip2930(tx) => Recovered::new_unchecked(TxEnvelope::Eip2930(tx), caller),
+         TypedTransaction::Eip1559(tx) => Recovered::new_unchecked(TxEnvelope::Eip1559(tx), caller),
+         TypedTransaction::Eip4844(tx) => Recovered::new_unchecked(TxEnvelope::Eip4844(tx), caller),
+         TypedTransaction::Eip7702(tx) => Recovered::new_unchecked(tx.into(), caller),
+-    }
++        // eip-bench: a transaction type an EIP adds to the typed transaction cannot come from these
++        // fixture fields (its fixtures carry the signed bytes, `txbytes`).
++        #[allow(unreachable_patterns)]
++        other => {
++            return Err(TxBuildError::BuildTransaction(format!(
++                "no fixture-field transaction of type {}",
++                alloy_eips::Typed2718::ty(&other)
++            )));
++        }
++    })
+ }
+ 
+ #[cfg(test)]
+-- 
+2.56.0
+

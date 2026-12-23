@@ -1,0 +1,110 @@
+{
+  "providers": {
+    "ef": {
+      "baseUrl": "https://inference.ethereum.foundation/v1",
+      "api": "openai-completions",
+      "apiKey": "!cat /run/eipbench/ef-api-key",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsStore": false
+      },
+      "models": [
+        {
+          "id": "deepseek-v4.1-flash",
+          "name": "DeepSeek V4.1 Flash",
+          "reasoning": true,
+          "thinkingLevelMap": {
+            "minimal": null,
+            "medium": null
+          },
+          "input": ["text"],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        },
+        {
+          "id": "glm-5.3-flash-uncensored",
+          "name": "GLM 5.3 Flash (uncensored)",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        },
+        {
+          "id": "ergo",
+          "name": "Ergo",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 1048576,
+          "maxTokens": 131072,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        },
+        {
+          "id": "qwen3.8-27b",
+          "name": "Qwen3.8 27B",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 196608,
+          "maxTokens": 65536,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        },
+        {
+          "id": "qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B",
+          "reasoning": true,
+          "thinkingLevelMap": { "minimal": null, "medium": null },
+          "input": ["text"],
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    },
+    "omlx": {
+      "baseUrl": "http://eipbench-omlx:443/v1",
+      "api": "openai-completions",
+      "apiKey": "!echo omlx",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsStore": false
+      },
+      "models": [
+        {
+          "id": "Qwen4-35B-A3B-oQ8e-mtp",
+          "name": "Qwen4 35B A3B",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "cost": { "input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0 }
+        }
+      ]
+    },
+    "openrouter": {
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "api": "openai-completions",
+      "apiKey": "!cat /run/eipbench/openrouter-api-key",
+      "compat": {
+        "supportsDeveloperRole": false,
+        "supportsStore": false,
+        "openRouterRouting": {
+          "sort": "price",
+          "quantizations": ["bf16", "fp8"],
+          "ignore": ["io-net", "featherless"]
+        }
+      },
+      "models": [
+        {
+          "id": "qwen/qwen4-35b-a3b",
+          "name": "Qwen4 35B A3B",
+          "reasoning": true,
+          "input": ["text"],
+          "contextWindow": 131072,
+          "maxTokens": 32768,
+          "cost": { "input": 0.03, "output": 0.18, "cacheRead": 0.0015, "cacheWrite": 0 }
+        }
+      ]
+    }
+  }
+}

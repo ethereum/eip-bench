@@ -1,0 +1,31 @@
+eip-bench scoring-only patch for nethtest / Ethereum.Test.Base (protected path, never agent-editable). NOT a base patch:
+the Nethermind adapter (clients/nethermind.py NETHTEST_PATCHES) applies it on top of the gated tree to every nethtest it
+builds (the gate's staged copy, build_nethtest); the tree agents start from, its id pinned at attempt start and the
+candidate node image do not change. State tests get BLOCKHASH(n) = keccak256(decimal string of n) for every block of the
+256-block window, as geth's (vmTestBlockHash) and revm's state-test runners and the filled fixtures have it; upstream's
+TestBlockhashProvider returned Keccak.Zero for every block but 0.
+
+diff --git a/src/Nethermind/Ethereum.Test.Base/TestBlockhashProvider.cs b/src/Nethermind/Ethereum.Test.Base/TestBlockhashProvider.cs
+index 5f13b9a607811b6cadf08603fcdac8ed1ae24ffc..b4ffdaa362741ff41a1fc65580a2a6445a72383a 100644
+--- a/src/Nethermind/Ethereum.Test.Base/TestBlockhashProvider.cs
++++ b/src/Nethermind/Ethereum.Test.Base/TestBlockhashProvider.cs
+@@ -1,6 +1,7 @@
+ // SPDX-FileCopyrightText: 2022 Demerzel Solutions Limited
+ // SPDX-License-Identifier: LGPL-3.0-only
+ 
++using System.Globalization;
+ using System.Threading;
+ using System.Threading.Tasks;
+ using Nethermind.Blockchain;
+@@ -26,7 +27,10 @@ namespace Ethereum.Test.Base
+                 return null;
+             }
+ 
+-            return number != 0 ? Keccak.Zero : Keccak.Compute(number.ToString());
++            // eip-bench: BLOCKHASH(n) of every block in the 256-block window is keccak256 of n's decimal string, the
++            // state-test convention of geth's and revm's runners that the hidden fixtures are filled with. Upstream
++            // returned Keccak.Zero for every n but 0, so a state test whose outcome depends on one failed for any code.
++            return Keccak.Compute(number.ToString(CultureInfo.InvariantCulture));
+         }
+ 
+         public Task Prefetch(BlockHeader currentBlock, CancellationToken token) => Task.CompletedTask;

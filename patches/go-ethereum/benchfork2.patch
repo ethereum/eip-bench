@@ -1,0 +1,1485 @@
+BenchFork2 scaffold (fork after BenchFork, identical rules) + pure-Go BLAKE3 in crypto/blake3: apply after benchfork.patch.
+
+diff --git a/cmd/geth/chaincmd.go b/cmd/geth/chaincmd.go
+index 7ce9b16206ace3f4c553152fe4fc24ec8e73ba3c..c5a52c582028a53ac76855d975826eae0c08cc1d 100644
+--- a/cmd/geth/chaincmd.go
++++ b/cmd/geth/chaincmd.go
+@@ -64,6 +64,7 @@ var (
+ 			utils.OverrideOsaka,
+ 			utils.OverrideAmsterdam,
+ 			utils.OverrideBenchFork,
++			utils.OverrideBenchFork2,
+ 			utils.OverrideBPO1,
+ 			utils.OverrideBPO2,
+ 			utils.OverrideUBT,
+@@ -297,6 +298,10 @@ func initGenesis(ctx *cli.Context) error {
+ 		v := ctx.Uint64(utils.OverrideBenchFork.Name)
+ 		overrides.OverrideBenchFork = &v
+ 	}
++	if ctx.IsSet(utils.OverrideBenchFork2.Name) {
++		v := ctx.Uint64(utils.OverrideBenchFork2.Name)
++		overrides.OverrideBenchFork2 = &v
++	}
+ 	if ctx.IsSet(utils.OverrideBPO1.Name) {
+ 		v := ctx.Uint64(utils.OverrideBPO1.Name)
+ 		overrides.OverrideBPO1 = &v
+diff --git a/cmd/geth/config.go b/cmd/geth/config.go
+index b2e9ce8d445c3454d63a0838c686dee0f94e12a4..7851911a35eb5d1d8ac6c7bf7187d7183124e895 100644
+--- a/cmd/geth/config.go
++++ b/cmd/geth/config.go
+@@ -237,6 +237,10 @@ func makeFullNode(ctx *cli.Context) *node.Node {
+ 		v := ctx.Uint64(utils.OverrideBenchFork.Name)
+ 		cfg.Eth.OverrideBenchFork = &v
+ 	}
++	if ctx.IsSet(utils.OverrideBenchFork2.Name) {
++		v := ctx.Uint64(utils.OverrideBenchFork2.Name)
++		cfg.Eth.OverrideBenchFork2 = &v
++	}
+ 	if ctx.IsSet(utils.OverrideBPO1.Name) {
+ 		v := ctx.Uint64(utils.OverrideBPO1.Name)
+ 		cfg.Eth.OverrideBPO1 = &v
+diff --git a/cmd/geth/main.go b/cmd/geth/main.go
+index fdaa4a1388582d50ba49f7e2698ff4dcacc1b846..edbe3668ffa19bc248d4e9ce8a3d75f4e818083e 100644
+--- a/cmd/geth/main.go
++++ b/cmd/geth/main.go
+@@ -59,6 +59,7 @@ var (
+ 		utils.OverrideOsaka,
+ 		utils.OverrideAmsterdam,
+ 		utils.OverrideBenchFork,
++		utils.OverrideBenchFork2,
+ 		utils.OverrideBPO1,
+ 		utils.OverrideBPO2,
+ 		utils.OverrideUBT,
+diff --git a/cmd/utils/flags.go b/cmd/utils/flags.go
+index 9d6376c294584468ce52d649197a5e01b0d082e7..2656907946a60fd66a3fae1099069dab2e0df9cb 100644
+--- a/cmd/utils/flags.go
++++ b/cmd/utils/flags.go
+@@ -265,6 +265,11 @@ var (
+ 		Usage:    "Manually specify the BenchFork fork timestamp, overriding the bundled setting",
+ 		Category: flags.EthCategory,
+ 	}
++	OverrideBenchFork2 = &cli.Uint64Flag{
++		Name:     "override.benchfork2",
++		Usage:    "Manually specify the BenchFork2 fork timestamp, overriding the bundled setting",
++		Category: flags.EthCategory,
++	}
+ 	OverrideBPO1 = &cli.Uint64Flag{
+ 		Name:     "override.bpo1",
+ 		Usage:    "Manually specify the bpo1 fork timestamp, overriding the bundled setting",
+diff --git a/core/genesis.go b/core/genesis.go
+index 7c5be7f9857b5730244833e96193bac0c68857bf..20ba3d3aa6685fd1da5250787e666a5afe17b99b 100644
+--- a/core/genesis.go
++++ b/core/genesis.go
+@@ -279,12 +279,13 @@ func (e *GenesisMismatchError) Error() string {
+ 
+ // ChainOverrides contains the changes to chain config.
+ type ChainOverrides struct {
+-	OverrideOsaka      *uint64
+-	OverrideAmsterdam  *uint64
+-	OverrideBenchFork *uint64
+-	OverrideBPO1       *uint64
+-	OverrideBPO2       *uint64
+-	OverrideUBT        *uint64
++	OverrideOsaka       *uint64
++	OverrideAmsterdam   *uint64
++	OverrideBenchFork  *uint64
++	OverrideBenchFork2 *uint64
++	OverrideBPO1        *uint64
++	OverrideBPO2        *uint64
++	OverrideUBT         *uint64
+ }
+ 
+ // apply applies the chain overrides on the supplied chain config.
+@@ -301,6 +302,9 @@ func (o *ChainOverrides) apply(cfg *params.ChainConfig) error {
+ 	if o.OverrideBenchFork != nil {
+ 		cfg.BenchForkTime = o.OverrideBenchFork
+ 	}
++	if o.OverrideBenchFork2 != nil {
++		cfg.BenchFork2Time = o.OverrideBenchFork2
++	}
+ 	if o.OverrideBPO1 != nil {
+ 		cfg.BPO1Time = o.OverrideBPO1
+ 	}
+diff --git a/crypto/blake3/LICENSE b/crypto/blake3/LICENSE
+new file mode 100644
+index 0000000000000000000000000000000000000000..68914e23aa2b81298e523717e59a5342c41f28eb
+--- /dev/null
++++ b/crypto/blake3/LICENSE
+@@ -0,0 +1,21 @@
++The MIT License (MIT)
++
++Copyright (c) 2020 Luke Champine
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in
++all copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
++THE SOFTWARE.
+diff --git a/crypto/blake3/blake3.go b/crypto/blake3/blake3.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7655ccb46873e89e82c31c2cba7469d6d6fd7e85
+--- /dev/null
++++ b/crypto/blake3/blake3.go
+@@ -0,0 +1,332 @@
++// This file is vendored from lukechampine.com/blake3 v1.4.1 (MIT License, see
++// the LICENSE file in crypto/blake3). Only the generic, pure-Go code paths are
++// kept: the amd64 assembly and the CPU feature detection (klauspost/cpuid) were
++// removed so that the package has no external module dependencies.
++
++// Package blake3 implements the BLAKE3 cryptographic hash function.
++package blake3
++
++import (
++	"bytes"
++	"encoding/binary"
++	"errors"
++	"hash"
++	"io"
++	"math"
++	"math/bits"
++	"runtime"
++	"sync"
++
++	"github.com/ethereum/go-ethereum/crypto/blake3/internal/guts"
++)
++
++// Hasher implements hash.Hash.
++type Hasher struct {
++	key   [8]uint32
++	flags uint32
++	size  int // output size, for Sum
++
++	// log(n) set of Merkle subtree roots, at most one per height.
++	stack   [64][8]uint32
++	counter uint64 // number of buffers hashed; also serves as a bit vector indicating which stack elems are occupied
++
++	buf    [guts.ChunkSize]byte
++	buflen int
++}
++
++func (h *Hasher) hasSubtreeAtHeight(i int) bool {
++	return h.counter&(1<<i) != 0
++}
++
++func (h *Hasher) pushSubtree(cv [8]uint32, height int) {
++	// seek to first open stack slot, merging subtrees as we go
++	i := height
++	for h.hasSubtreeAtHeight(i) {
++		cv = guts.ChainingValue(guts.ParentNode(h.stack[i], cv, &h.key, h.flags))
++		i++
++	}
++	h.stack[i] = cv
++	h.counter += 1 << height
++}
++
++// rootNode computes the root of the Merkle tree. It does not modify the
++// stack.
++func (h *Hasher) rootNode() guts.Node {
++	n := guts.CompressChunk(h.buf[:h.buflen], &h.key, h.counter, h.flags)
++	for i := bits.TrailingZeros64(h.counter); i < bits.Len64(h.counter); i++ {
++		if h.hasSubtreeAtHeight(i) {
++			n = guts.ParentNode(h.stack[i], guts.ChainingValue(n), &h.key, h.flags)
++		}
++	}
++	n.Flags |= guts.FlagRoot
++	return n
++}
++
++// Write implements hash.Hash.
++func (h *Hasher) Write(p []byte) (int, error) {
++	lenp := len(p)
++
++	// align to chunk boundary
++	if h.buflen > 0 {
++		n := copy(h.buf[h.buflen:], p)
++		h.buflen += n
++		p = p[n:]
++	}
++	if h.buflen == len(h.buf) && len(p) > 0 {
++		n := guts.CompressChunk(h.buf[:], &h.key, h.counter, h.flags)
++		h.pushSubtree(guts.ChainingValue(n), 0)
++		h.buflen = 0
++	}
++
++	// process full chunks
++	if len(p) > len(h.buf) {
++		rem := len(p) % len(h.buf)
++		if rem == 0 {
++			rem = len(h.buf) // don't prematurely compress
++		}
++		eigenbuf := bytes.NewBuffer(p[:len(p)-rem])
++		trees := guts.Eigentrees(h.counter, uint64(eigenbuf.Len()/guts.ChunkSize))
++		cvs := make([][8]uint32, len(trees))
++		counter := h.counter
++		var wg sync.WaitGroup
++		for i, height := range trees {
++			wg.Add(1)
++			go func(i int, buf []byte, counter uint64) {
++				defer wg.Done()
++				cvs[i] = guts.ChainingValue(guts.CompressEigentree(buf, &h.key, counter, h.flags))
++			}(i, eigenbuf.Next((1<<height)*guts.ChunkSize), counter)
++			counter += 1 << height
++		}
++		wg.Wait()
++		for i, height := range trees {
++			h.pushSubtree(cvs[i], height)
++		}
++		p = p[len(p)-rem:]
++	}
++
++	// buffer remaining partial chunk
++	n := copy(h.buf[h.buflen:], p)
++	h.buflen += n
++
++	return lenp, nil
++}
++
++// Sum implements hash.Hash.
++func (h *Hasher) Sum(b []byte) (sum []byte) {
++	// We need to append h.Size() bytes to b. Reuse b's capacity if possible;
++	// otherwise, allocate a new slice.
++	if total := len(b) + h.Size(); cap(b) >= total {
++		sum = b[:total]
++	} else {
++		sum = make([]byte, total)
++		copy(sum, b)
++	}
++	// Read into the appended portion of sum. Use a low-latency-low-throughput
++	// path for small digests (requiring a single compression), and a
++	// high-latency-high-throughput path for large digests.
++	if dst := sum[len(b):]; len(dst) <= 64 {
++		out := guts.WordsToBytes(guts.CompressNode(h.rootNode()))
++		copy(dst, out[:])
++	} else {
++		h.XOF().Read(dst)
++	}
++	return
++}
++
++// Reset implements hash.Hash.
++func (h *Hasher) Reset() {
++	h.counter = 0
++	h.buflen = 0
++}
++
++// BlockSize implements hash.Hash.
++func (h *Hasher) BlockSize() int { return 64 }
++
++// Size implements hash.Hash.
++func (h *Hasher) Size() int { return h.size }
++
++// XOF returns an OutputReader initialized with the current hash state.
++func (h *Hasher) XOF() *OutputReader {
++	return &OutputReader{
++		n: h.rootNode(),
++	}
++}
++
++func newHasher(key [8]uint32, flags uint32, size int) *Hasher {
++	return &Hasher{
++		key:   key,
++		flags: flags,
++		size:  size,
++	}
++}
++
++// New returns a Hasher for the specified digest size and key. If key is nil,
++// the hash is unkeyed. Otherwise, len(key) must be 32.
++func New(size int, key []byte) *Hasher {
++	if key == nil {
++		return newHasher(guts.IV, 0, size)
++	}
++	var keyWords [8]uint32
++	for i := range keyWords {
++		keyWords[i] = binary.LittleEndian.Uint32(key[i*4:])
++	}
++	return newHasher(keyWords, guts.FlagKeyedHash, size)
++}
++
++// Sum256 and Sum512 always use the same hasher state, so we can save some time
++// when hashing small inputs by constructing the hasher ahead of time.
++var defaultHasher = New(64, nil)
++
++// Sum256 returns the unkeyed BLAKE3 hash of b, truncated to 256 bits.
++func Sum256(b []byte) (out [32]byte) {
++	out512 := Sum512(b)
++	copy(out[:], out512[:])
++	return
++}
++
++// Sum512 returns the unkeyed BLAKE3 hash of b, truncated to 512 bits.
++func Sum512(b []byte) (out [64]byte) {
++	var n guts.Node
++	if len(b) <= guts.BlockSize {
++		var block [64]byte
++		copy(block[:], b)
++		return guts.WordsToBytes(guts.CompressNode(guts.Node{
++			CV:       guts.IV,
++			Block:    guts.BytesToWords(block),
++			BlockLen: uint32(len(b)),
++			Flags:    guts.FlagChunkStart | guts.FlagChunkEnd | guts.FlagRoot,
++		}))
++	} else if len(b) <= guts.ChunkSize {
++		n = guts.CompressChunk(b, &guts.IV, 0, 0)
++		n.Flags |= guts.FlagRoot
++	} else {
++		h := *defaultHasher
++		h.Write(b)
++		n = h.rootNode()
++	}
++	return guts.WordsToBytes(guts.CompressNode(n))
++}
++
++// DeriveKey derives a subkey from ctx and srcKey. ctx should be hardcoded,
++// globally unique, and application-specific. A good format for ctx strings is:
++//
++//	[application] [commit timestamp] [purpose]
++//
++// e.g.:
++//
++//	example.com 2019-12-25 16:18:03 session tokens v1
++//
++// The purpose of these requirements is to ensure that an attacker cannot trick
++// two different applications into using the same context string.
++func DeriveKey(subKey []byte, ctx string, srcKey []byte) {
++	// construct the derivation Hasher
++	const derivationIVLen = 32
++	h := newHasher(guts.IV, guts.FlagDeriveKeyContext, 32)
++	h.Write([]byte(ctx))
++	derivationIV := h.Sum(make([]byte, 0, derivationIVLen))
++	var ivWords [8]uint32
++	for i := range ivWords {
++		ivWords[i] = binary.LittleEndian.Uint32(derivationIV[i*4:])
++	}
++	h = newHasher(ivWords, guts.FlagDeriveKeyMaterial, 0)
++	// derive the subKey
++	h.Write(srcKey)
++	h.XOF().Read(subKey)
++}
++
++// An OutputReader produces an seekable stream of 2^64 - 1 pseudorandom output
++// bytes.
++type OutputReader struct {
++	n   guts.Node
++	buf [guts.MaxSIMD * guts.BlockSize]byte
++	off uint64
++}
++
++// Read implements io.Reader. Callers may assume that Read returns len(p), nil
++// unless the read would extend beyond the end of the stream.
++func (or *OutputReader) Read(p []byte) (int, error) {
++	if or.off == math.MaxUint64 {
++		return 0, io.EOF
++	} else if rem := math.MaxUint64 - or.off; uint64(len(p)) > rem {
++		p = p[:rem]
++	}
++	lenp := len(p)
++
++	// drain existing buffer
++	const bufsize = guts.MaxSIMD * guts.BlockSize
++	if or.off%bufsize != 0 {
++		n := copy(p, or.buf[or.off%bufsize:])
++		p = p[n:]
++		or.off += uint64(n)
++	}
++
++	for len(p) > 0 {
++		or.n.Counter = or.off / guts.BlockSize
++		if numBufs := len(p) / len(or.buf); numBufs < 1 {
++			guts.CompressBlocks(&or.buf, or.n)
++			n := copy(p, or.buf[or.off%bufsize:])
++			p = p[n:]
++			or.off += uint64(n)
++		} else if numBufs == 1 {
++			guts.CompressBlocks((*[bufsize]byte)(p), or.n)
++			p = p[bufsize:]
++			or.off += bufsize
++		} else {
++			// parallelize
++			par := min(numBufs, runtime.NumCPU())
++			per := uint64(numBufs / par)
++			var wg sync.WaitGroup
++			for range par {
++				wg.Add(1)
++				go func(p []byte, n guts.Node) {
++					defer wg.Done()
++					for i := range per {
++						guts.CompressBlocks((*[bufsize]byte)(p[i*bufsize:]), n)
++						n.Counter += bufsize / guts.BlockSize
++					}
++				}(p, or.n)
++				p = p[per*bufsize:]
++				or.off += per * bufsize
++				or.n.Counter = or.off / guts.BlockSize
++			}
++			wg.Wait()
++		}
++	}
++	return lenp, nil
++}
++
++// Seek implements io.Seeker.
++func (or *OutputReader) Seek(offset int64, whence int) (int64, error) {
++	off := or.off
++	switch whence {
++	case io.SeekStart:
++		if offset < 0 {
++			return 0, errors.New("seek position cannot be negative")
++		}
++		off = uint64(offset)
++	case io.SeekCurrent:
++		if offset < 0 {
++			if uint64(-offset) > off {
++				return 0, errors.New("seek position cannot be negative")
++			}
++			off -= uint64(-offset)
++		} else {
++			off += uint64(offset)
++		}
++	case io.SeekEnd:
++		off = uint64(offset) - 1
++	default:
++		panic("invalid whence")
++	}
++	or.off = off
++	or.n.Counter = uint64(off) / guts.BlockSize
++	if or.off%(guts.MaxSIMD*guts.BlockSize) != 0 {
++		guts.CompressBlocks(&or.buf, or.n)
++	}
++	// NOTE: or.off >= 2^63 will result in a negative return value.
++	// Nothing we can do about this.
++	return int64(or.off), nil
++}
++
++// ensure that Hasher implements hash.Hash
++var _ hash.Hash = (*Hasher)(nil)
+diff --git a/crypto/blake3/blake3_test.go b/crypto/blake3/blake3_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..0f8f52ea205bda973fca4c42637023d32908c1ce
+--- /dev/null
++++ b/crypto/blake3/blake3_test.go
+@@ -0,0 +1,128 @@
++// Tests adapted from lukechampine.com/blake3 v1.4.1 (MIT License). The test
++// vectors in testdata/vectors.json are the official BLAKE3 test vectors.
++
++package blake3
++
++import (
++	"bytes"
++	"encoding/hex"
++	"encoding/json"
++	"io"
++	"os"
++	"testing"
++)
++
++type vectorCase struct {
++	InputLen  int    `json:"input_len"`
++	Hash      string `json:"hash"`
++	KeyedHash string `json:"keyed_hash"`
++	DeriveKey string `json:"derive_key"`
++}
++
++func loadVectors(t *testing.T) (key string, cases []vectorCase) {
++	t.Helper()
++	data, err := os.ReadFile("testdata/vectors.json")
++	if err != nil {
++		t.Fatal(err)
++	}
++	var vecs struct {
++		Key   string
++		Cases []vectorCase
++	}
++	if err := json.Unmarshal(data, &vecs); err != nil {
++		t.Fatal(err)
++	}
++	return vecs.Key, vecs.Cases
++}
++
++// testInput returns the official test-vector input: byte i is i % 251.
++func testInput(n int) []byte {
++	in := make([]byte, n)
++	for i := range in {
++		in[i] = byte(i % 251)
++	}
++	return in
++}
++
++func TestSum256Empty(t *testing.T) {
++	want := "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262"
++	if got := Sum256(nil); hex.EncodeToString(got[:]) != want {
++		t.Fatalf("Sum256(nil) = %x, want %s", got, want)
++	}
++}
++
++func TestVectors(t *testing.T) {
++	key, cases := loadVectors(t)
++	// Make sure the vector file covers the lengths we rely on.
++	required := map[int]bool{0: false, 1: false, 1023: false, 1024: false, 1025: false, 2048: false, 2049: false, 3072: false, 31744: false}
++	for _, vec := range cases {
++		if _, ok := required[vec.InputLen]; ok {
++			required[vec.InputLen] = true
++		}
++		in := testInput(vec.InputLen)
++
++		// Unkeyed, extended output via New.
++		h := New(len(vec.Hash)/2, nil)
++		h.Write(in)
++		if out := hex.EncodeToString(h.Sum(nil)); out != vec.Hash {
++			t.Errorf("len %d: hash mismatch:\n have %s\n want %s", vec.InputLen, out, vec.Hash)
++		}
++		// Sum256 / Sum512 are prefixes of the extended output.
++		s256 := Sum256(in)
++		if out := hex.EncodeToString(s256[:]); out != vec.Hash[:64] {
++			t.Errorf("len %d: Sum256 mismatch:\n have %s\n want %s", vec.InputLen, out, vec.Hash[:64])
++		}
++		s512 := Sum512(in)
++		if out := hex.EncodeToString(s512[:]); out != vec.Hash[:128] {
++			t.Errorf("len %d: Sum512 mismatch:\n have %s\n want %s", vec.InputLen, out, vec.Hash[:128])
++		}
++		// Keyed.
++		h = New(len(vec.KeyedHash)/2, []byte(key))
++		h.Write(in)
++		if out := hex.EncodeToString(h.Sum(nil)); out != vec.KeyedHash {
++			t.Errorf("len %d: keyed hash mismatch:\n have %s\n want %s", vec.InputLen, out, vec.KeyedHash)
++		}
++		// Key derivation.
++		const ctx = "BLAKE3 2019-12-27 16:29:52 test vectors context"
++		sub := make([]byte, len(vec.DeriveKey)/2)
++		DeriveKey(sub, ctx, in)
++		if out := hex.EncodeToString(sub); out != vec.DeriveKey {
++			t.Errorf("len %d: derive key mismatch:\n have %s\n want %s", vec.InputLen, out, vec.DeriveKey)
++		}
++		// XOF read in small pieces must match.
++		h = New(32, nil)
++		h.Write(in)
++		var xof bytes.Buffer
++		if _, err := io.CopyBuffer(&xof, io.LimitReader(h.XOF(), int64(len(vec.Hash)/2)), make([]byte, 7)); err != nil {
++			t.Fatal(err)
++		}
++		if out := hex.EncodeToString(xof.Bytes()); out != vec.Hash {
++			t.Errorf("len %d: XOF mismatch:\n have %s\n want %s", vec.InputLen, out, vec.Hash)
++		}
++	}
++	for n, seen := range required {
++		if !seen {
++			t.Errorf("test vectors missing input length %d", n)
++		}
++	}
++}
++
++func TestSplitWrite(t *testing.T) {
++	_, cases := loadVectors(t)
++	for _, vec := range cases {
++		in := testInput(vec.InputLen)
++		h := New(32, nil)
++		for i := 0; i < len(in); i += 37 {
++			end := min(i+37, len(in))
++			h.Write(in[i:end])
++		}
++		if out := hex.EncodeToString(h.Sum(nil)); out != vec.Hash[:64] {
++			t.Errorf("len %d: split write mismatch", vec.InputLen)
++		}
++		h.Reset()
++		h.Write(in)
++		if out := hex.EncodeToString(h.Sum(nil)); out != vec.Hash[:64] {
++			t.Errorf("len %d: reset mismatch", vec.InputLen)
++		}
++	}
++}
+diff --git a/crypto/blake3/internal/guts/compress.go b/crypto/blake3/internal/guts/compress.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1aa10054d8d5d483e9616bdb4881a68b6dbc5bbc
+--- /dev/null
++++ b/crypto/blake3/internal/guts/compress.go
+@@ -0,0 +1,71 @@
++// This file is vendored from lukechampine.com/blake3 v1.4.1 (MIT License, see
++// the LICENSE file in crypto/blake3). Only the generic, pure-Go code paths are
++// kept: the amd64 assembly and the CPU feature detection (klauspost/cpuid) were
++// removed so that the package has no external module dependencies.
++
++package guts
++
++import (
++	"encoding/binary"
++)
++
++// CompressBuffer compresses up to MaxSIMD chunks in parallel and returns their
++// root node.
++func CompressBuffer(buf *[MaxSIMD * ChunkSize]byte, buflen int, key *[8]uint32, counter uint64, flags uint32) Node {
++	return compressBufferGeneric(buf, buflen, key, counter, flags)
++}
++
++// CompressChunk compresses a single chunk, returning its final (uncompressed)
++// node.
++func CompressChunk(chunk []byte, key *[8]uint32, counter uint64, flags uint32) Node {
++	n := Node{
++		CV:       *key,
++		Counter:  counter,
++		BlockLen: BlockSize,
++		Flags:    flags | FlagChunkStart,
++	}
++	var block [BlockSize]byte
++	for len(chunk) > BlockSize {
++		copy(block[:], chunk)
++		chunk = chunk[BlockSize:]
++		n.Block = BytesToWords(block)
++		n.CV = ChainingValue(n)
++		n.Flags &^= FlagChunkStart
++	}
++	// pad last block with zeros
++	block = [BlockSize]byte{}
++	n.BlockLen = uint32(copy(block[:], chunk))
++	n.Block = BytesToWords(block)
++	n.Flags |= FlagChunkEnd
++	return n
++}
++
++// CompressBlocks compresses MaxSIMD copies of n with successive counter values,
++// storing the results in out.
++func CompressBlocks(out *[MaxSIMD * BlockSize]byte, n Node) {
++	var outs [MaxSIMD][64]byte
++	compressBlocksGeneric(&outs, n)
++	for i := range outs {
++		copy(out[i*64:], outs[i][:])
++	}
++}
++
++func mergeSubtrees(cvs *[MaxSIMD][8]uint32, numCVs uint64, key *[8]uint32, flags uint32) Node {
++	return mergeSubtreesGeneric(cvs, numCVs, key, flags)
++}
++
++// BytesToWords converts an array of 64 bytes to an array of 16 bytes.
++func BytesToWords(bytes [64]byte) (words [16]uint32) {
++	for i := range words {
++		words[i] = binary.LittleEndian.Uint32(bytes[4*i:])
++	}
++	return
++}
++
++// WordsToBytes converts an array of 16 words to an array of 64 bytes.
++func WordsToBytes(words [16]uint32) (block [64]byte) {
++	for i, w := range words {
++		binary.LittleEndian.PutUint32(block[4*i:], w)
++	}
++	return
++}
+diff --git a/crypto/blake3/internal/guts/compress_generic.go b/crypto/blake3/internal/guts/compress_generic.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..600bfe4eea1c084450fedec806ea1b0c994aef87
+--- /dev/null
++++ b/crypto/blake3/internal/guts/compress_generic.go
+@@ -0,0 +1,150 @@
++// This file is vendored from lukechampine.com/blake3 v1.4.1 (MIT License, see
++// the LICENSE file in crypto/blake3). Only the generic, pure-Go code paths are
++// kept: the amd64 assembly and the CPU feature detection (klauspost/cpuid) were
++// removed so that the package has no external module dependencies.
++
++package guts
++
++import (
++	"bytes"
++	"math/bits"
++)
++
++// CompressNode compresses a node into a 16-word output.
++func CompressNode(n Node) (out [16]uint32) {
++	g := func(a, b, c, d, mx, my uint32) (uint32, uint32, uint32, uint32) {
++		a += b + mx
++		d = bits.RotateLeft32(d^a, -16)
++		c += d
++		b = bits.RotateLeft32(b^c, -12)
++		a += b + my
++		d = bits.RotateLeft32(d^a, -8)
++		c += d
++		b = bits.RotateLeft32(b^c, -7)
++		return a, b, c, d
++	}
++
++	// NOTE: we unroll all of the rounds, as well as the permutations that occur
++	// between rounds.
++
++	// round 1 (also initializes state)
++	// columns
++	s0, s4, s8, s12 := g(n.CV[0], n.CV[4], IV[0], uint32(n.Counter), n.Block[0], n.Block[1])
++	s1, s5, s9, s13 := g(n.CV[1], n.CV[5], IV[1], uint32(n.Counter>>32), n.Block[2], n.Block[3])
++	s2, s6, s10, s14 := g(n.CV[2], n.CV[6], IV[2], n.BlockLen, n.Block[4], n.Block[5])
++	s3, s7, s11, s15 := g(n.CV[3], n.CV[7], IV[3], n.Flags, n.Block[6], n.Block[7])
++	// diagonals
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[8], n.Block[9])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[10], n.Block[11])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[12], n.Block[13])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[14], n.Block[15])
++
++	// round 2
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[2], n.Block[6])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[3], n.Block[10])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[7], n.Block[0])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[4], n.Block[13])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[1], n.Block[11])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[12], n.Block[5])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[9], n.Block[14])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[15], n.Block[8])
++
++	// round 3
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[3], n.Block[4])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[10], n.Block[12])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[13], n.Block[2])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[7], n.Block[14])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[6], n.Block[5])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[9], n.Block[0])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[11], n.Block[15])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[8], n.Block[1])
++
++	// round 4
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[10], n.Block[7])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[12], n.Block[9])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[14], n.Block[3])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[13], n.Block[15])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[4], n.Block[0])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[11], n.Block[2])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[5], n.Block[8])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[1], n.Block[6])
++
++	// round 5
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[12], n.Block[13])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[9], n.Block[11])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[15], n.Block[10])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[14], n.Block[8])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[7], n.Block[2])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[5], n.Block[3])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[0], n.Block[1])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[6], n.Block[4])
++
++	// round 6
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[9], n.Block[14])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[11], n.Block[5])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[8], n.Block[12])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[15], n.Block[1])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[13], n.Block[3])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[0], n.Block[10])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[2], n.Block[6])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[4], n.Block[7])
++
++	// round 7
++	s0, s4, s8, s12 = g(s0, s4, s8, s12, n.Block[11], n.Block[15])
++	s1, s5, s9, s13 = g(s1, s5, s9, s13, n.Block[5], n.Block[0])
++	s2, s6, s10, s14 = g(s2, s6, s10, s14, n.Block[1], n.Block[9])
++	s3, s7, s11, s15 = g(s3, s7, s11, s15, n.Block[8], n.Block[6])
++	s0, s5, s10, s15 = g(s0, s5, s10, s15, n.Block[14], n.Block[10])
++	s1, s6, s11, s12 = g(s1, s6, s11, s12, n.Block[2], n.Block[12])
++	s2, s7, s8, s13 = g(s2, s7, s8, s13, n.Block[3], n.Block[4])
++	s3, s4, s9, s14 = g(s3, s4, s9, s14, n.Block[7], n.Block[13])
++
++	// finalization
++	return [16]uint32{
++		s0 ^ s8, s1 ^ s9, s2 ^ s10, s3 ^ s11,
++		s4 ^ s12, s5 ^ s13, s6 ^ s14, s7 ^ s15,
++		s8 ^ n.CV[0], s9 ^ n.CV[1], s10 ^ n.CV[2], s11 ^ n.CV[3],
++		s12 ^ n.CV[4], s13 ^ n.CV[5], s14 ^ n.CV[6], s15 ^ n.CV[7],
++	}
++}
++
++// ChainingValue compresses n and returns the first 8 output words.
++func ChainingValue(n Node) (cv [8]uint32) {
++	full := CompressNode(n)
++	copy(cv[:], full[:])
++	return
++}
++
++func compressBufferGeneric(buf *[MaxSIMD * ChunkSize]byte, buflen int, key *[8]uint32, counter uint64, flags uint32) (n Node) {
++	if buflen <= ChunkSize {
++		return CompressChunk(buf[:buflen], key, counter, flags)
++	}
++	var cvs [MaxSIMD][8]uint32
++	var numCVs uint64
++	for bb := bytes.NewBuffer(buf[:buflen]); bb.Len() > 0; numCVs++ {
++		cvs[numCVs] = ChainingValue(CompressChunk(bb.Next(ChunkSize), key, counter+numCVs, flags))
++	}
++	return mergeSubtrees(&cvs, numCVs, key, flags)
++}
++
++func compressBlocksGeneric(outs *[MaxSIMD][64]byte, n Node) {
++	for i := range outs {
++		outs[i] = WordsToBytes(CompressNode(n))
++		n.Counter++
++	}
++}
++
++func mergeSubtreesGeneric(cvs *[MaxSIMD][8]uint32, numCVs uint64, key *[8]uint32, flags uint32) Node {
++	for numCVs > 2 {
++		rem := numCVs / 2
++		for i := range cvs[:rem] {
++			cvs[i] = ChainingValue(ParentNode(cvs[i*2], cvs[i*2+1], key, flags))
++		}
++		if numCVs%2 != 0 {
++			cvs[rem] = cvs[rem*2]
++			rem++
++		}
++		numCVs = rem
++	}
++	return ParentNode(cvs[0], cvs[1], key, flags)
++}
+diff --git a/crypto/blake3/internal/guts/node.go b/crypto/blake3/internal/guts/node.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d05e25e3f821c9fd6e58ab1c3b50004f30168fb
+--- /dev/null
++++ b/crypto/blake3/internal/guts/node.go
+@@ -0,0 +1,107 @@
++// This file is vendored from lukechampine.com/blake3 v1.4.1 (MIT License, see
++// the LICENSE file in crypto/blake3). Only the generic, pure-Go code paths are
++// kept: the amd64 assembly and the CPU feature detection (klauspost/cpuid) were
++// removed so that the package has no external module dependencies.
++
++// Package guts provides a low-level interface to the BLAKE3 cryptographic hash
++// function.
++package guts
++
++import (
++	"math/bits"
++	"sync"
++)
++
++// Various constants.
++const (
++	FlagChunkStart = 1 << iota
++	FlagChunkEnd
++	FlagParent
++	FlagRoot
++	FlagKeyedHash
++	FlagDeriveKeyContext
++	FlagDeriveKeyMaterial
++
++	BlockSize = 64
++	ChunkSize = 1024
++
++	MaxSIMD = 16 // AVX-512 vectors can store 16 words
++)
++
++// IV is the BLAKE3 initialization vector.
++var IV = [8]uint32{
++	0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A,
++	0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19,
++}
++
++// A Node represents a chunk or parent in the BLAKE3 Merkle tree.
++type Node struct {
++	CV       [8]uint32 // chaining value from previous node
++	Block    [16]uint32
++	Counter  uint64
++	BlockLen uint32
++	Flags    uint32
++}
++
++// ParentNode returns a Node that incorporates the chaining values of two child
++// nodes.
++func ParentNode(left, right [8]uint32, key *[8]uint32, flags uint32) Node {
++	n := Node{
++		CV:       *key,
++		Counter:  0,         // counter is reset for parents
++		BlockLen: BlockSize, // block is full
++		Flags:    flags | FlagParent,
++	}
++	copy(n.Block[:8], left[:])
++	copy(n.Block[8:], right[:])
++	return n
++}
++
++// Eigentrees returns the sequence of eigentree heights that increment counter
++// to counter+chunks.
++func Eigentrees(counter uint64, chunks uint64) (trees []int) {
++	for i := counter; i < counter+chunks; {
++		bite := min(bits.TrailingZeros64(i), bits.Len64(counter+chunks-i)-1)
++		trees = append(trees, bite)
++		i += 1 << bite
++	}
++	return
++}
++
++// CompressEigentree compresses a buffer of 2^n chunks in parallel, returning
++// their root node.
++func CompressEigentree(buf []byte, key *[8]uint32, counter uint64, flags uint32) Node {
++	if numChunks := uint64(len(buf) / ChunkSize); bits.OnesCount64(numChunks) != 1 {
++		panic("non-power-of-two eigentree size")
++	} else if numChunks == 1 {
++		return CompressChunk(buf, key, counter, flags)
++	} else if numChunks <= MaxSIMD {
++		buflen := len(buf)
++		if cap(buf) < MaxSIMD*ChunkSize {
++			buf = append(buf, make([]byte, MaxSIMD*ChunkSize-len(buf))...)
++		}
++		return CompressBuffer((*[MaxSIMD * ChunkSize]byte)(buf[:MaxSIMD*ChunkSize]), buflen, key, counter, flags)
++	} else {
++		cvs := make([][8]uint32, numChunks/MaxSIMD)
++		var wg sync.WaitGroup
++		for i := range cvs {
++			wg.Add(1)
++			go func(i uint64) {
++				defer wg.Done()
++				cvs[i] = ChainingValue(CompressBuffer((*[MaxSIMD * ChunkSize]byte)(buf[i*MaxSIMD*ChunkSize:]), MaxSIMD*ChunkSize, key, counter+(MaxSIMD*i), flags))
++			}(uint64(i))
++		}
++		wg.Wait()
++
++		var rec func(cvs [][8]uint32) Node
++		rec = func(cvs [][8]uint32) Node {
++			if len(cvs) == 2 {
++				return ParentNode(cvs[0], cvs[1], key, flags)
++			} else if len(cvs) == MaxSIMD {
++				return mergeSubtrees((*[MaxSIMD][8]uint32)(cvs), MaxSIMD, key, flags)
++			}
++			return ParentNode(ChainingValue(rec(cvs[:len(cvs)/2])), ChainingValue(rec(cvs[len(cvs)/2:])), key, flags)
++		}
++		return rec(cvs)
++	}
++}
+diff --git a/crypto/blake3/testdata/vectors.json b/crypto/blake3/testdata/vectors.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..115d2427749ae2edeb5b092b3f61a63d75fd1218
+--- /dev/null
++++ b/crypto/blake3/testdata/vectors.json
+@@ -0,0 +1,137 @@
++{
++  "key": "whats the Elvish word for friend",
++  "cases": [
++    {
++      "input_len": 0,
++      "hash": "af1349b9f5f9a1a6a0404dea36dcc9499bcb25c9adc112b7cc9a93cae41f3262e00f03e7b69af26b7faaf09fcd333050338ddfe085b8cc869ca98b206c08243a26f5487789e8f660afe6c99ef9e0c52b92e7393024a80459cf91f476f9ffdbda7001c22e159b402631f277ca96f2defdf1078282314e763699a31c5363165421cce14d",
++      "keyed_hash": "92b2b75604ed3c761f9d6f62392c8a9227ad0ea3f09573e783f1498a4ed60d26b18171a2f22a4b94822c701f107153dba24918c4bae4d2945c20ece13387627d3b73cbf97b797d5e59948c7ef788f54372df45e45e4293c7dc18c1d41144a9758be58960856be1eabbe22c2653190de560ca3b2ac4aa692a9210694254c371e851bc8f",
++      "derive_key": "2cc39783c223154fea8dfb7c1b1660f2ac2dcbd1c1de8277b0b0dd39b7e50d7d905630c8be290dfcf3e6842f13bddd573c098c3f17361f1f206b8cad9d088aa4a3f746752c6b0ce6a83b0da81d59649257cdf8eb3e9f7d4998e41021fac119deefb896224ac99f860011f73609e6e0e4540f93b273e56547dfd3aa1a035ba6689d89a0"
++    },
++    {
++      "input_len": 1,
++      "hash": "2d3adedff11b61f14c886e35afa036736dcd87a74d27b5c1510225d0f592e213c3a6cb8bf623e20cdb535f8d1a5ffb86342d9c0b64aca3bce1d31f60adfa137b358ad4d79f97b47c3d5e79f179df87a3b9776ef8325f8329886ba42f07fb138bb502f4081cbcec3195c5871e6c23e2cc97d3c69a613eba131e5f1351f3f1da786545e5",
++      "keyed_hash": "6d7878dfff2f485635d39013278ae14f1454b8c0a3a2d34bc1ab38228a80c95b6568c0490609413006fbd428eb3fd14e7756d90f73a4725fad147f7bf70fd61c4e0cf7074885e92b0e3f125978b4154986d4fb202a3f331a3fb6cf349a3a70e49990f98fe4289761c8602c4e6ab1138d31d3b62218078b2f3ba9a88e1d08d0dd4cea11",
++      "derive_key": "b3e2e340a117a499c6cf2398a19ee0d29cca2bb7404c73063382693bf66cb06c5827b91bf889b6b97c5477f535361caefca0b5d8c4746441c57617111933158950670f9aa8a05d791daae10ac683cbef8faf897c84e6114a59d2173c3f417023a35d6983f2c7dfa57e7fc559ad751dbfb9ffab39c2ef8c4aafebc9ae973a64f0c76551"
++    },
++    {
++      "input_len": 1023,
++      "hash": "10108970eeda3eb932baac1428c7a2163b0e924c9a9e25b35bba72b28f70bd11a182d27a591b05592b15607500e1e8dd56bc6c7fc063715b7a1d737df5bad3339c56778957d870eb9717b57ea3d9fb68d1b55127bba6a906a4a24bbd5acb2d123a37b28f9e9a81bbaae360d58f85e5fc9d75f7c370a0cc09b6522d9c8d822f2f28f485",
++      "keyed_hash": "c951ecdf03288d0fcc96ee3413563d8a6d3589547f2c2fb36d9786470f1b9d6e890316d2e6d8b8c25b0a5b2180f94fb1a158ef508c3cde45e2966bd796a696d3e13efd86259d756387d9becf5c8bf1ce2192b87025152907b6d8cc33d17826d8b7b9bc97e38c3c85108ef09f013e01c229c20a83d9e8efac5b37470da28575fd755a10",
++      "derive_key": "74a16c1c3d44368a86e1ca6df64be6a2f64cce8f09220787450722d85725dea59c413264404661e9e4d955409dfe4ad3aa487871bcd454ed12abfe2c2b1eb7757588cf6cb18d2eccad49e018c0d0fec323bec82bf1644c6325717d13ea712e6840d3e6e730d35553f59eff5377a9c350bcc1556694b924b858f329c44ee64b884ef00d"
++    },
++    {
++      "input_len": 1024,
++      "hash": "42214739f095a406f3fc83deb889744ac00df831c10daa55189b5d121c855af71cf8107265ecdaf8505b95d8fcec83a98a6a96ea5109d2c179c47a387ffbb404756f6eeae7883b446b70ebb144527c2075ab8ab204c0086bb22b7c93d465efc57f8d917f0b385c6df265e77003b85102967486ed57db5c5ca170ba441427ed9afa684e",
++      "keyed_hash": "75c46f6f3d9eb4f55ecaaee480db732e6c2105546f1e675003687c31719c7ba4a78bc838c72852d4f49c864acb7adafe2478e824afe51c8919d06168414c265f298a8094b1ad813a9b8614acabac321f24ce61c5a5346eb519520d38ecc43e89b5000236df0597243e4d2493fd626730e2ba17ac4d8824d09d1a4a8f57b8227778e2de",
++      "derive_key": "7356cd7720d5b66b6d0697eb3177d9f8d73a4a5c5e968896eb6a6896843027066c23b601d3ddfb391e90d5c8eccdef4ae2a264bce9e612ba15e2bc9d654af1481b2e75dbabe615974f1070bba84d56853265a34330b4766f8e75edd1f4a1650476c10802f22b64bd3919d246ba20a17558bc51c199efdec67e80a227251808d8ce5bad"
++    },
++    {
++      "input_len": 1025,
++      "hash": "d00278ae47eb27b34faecf67b4fe263f82d5412916c1ffd97c8cb7fb814b8444f4c4a22b4b399155358a994e52bf255de60035742ec71bd08ac275a1b51cc6bfe332b0ef84b409108cda080e6269ed4b3e2c3f7d722aa4cdc98d16deb554e5627be8f955c98e1d5f9565a9194cad0c4285f93700062d9595adb992ae68ff12800ab67a",
++      "keyed_hash": "357dc55de0c7e382c900fd6e320acc04146be01db6a8ce7210b7189bd664ea69362396b77fdc0d2634a552970843722066c3c15902ae5097e00ff53f1e116f1cd5352720113a837ab2452cafbde4d54085d9cf5d21ca613071551b25d52e69d6c81123872b6f19cd3bc1333edf0c52b94de23ba772cf82636cff4542540a7738d5b930",
++      "derive_key": "effaa245f065fbf82ac186839a249707c3bddf6d3fdda22d1b95a3c970379bcb5d31013a167509e9066273ab6e2123bc835b408b067d88f96addb550d96b6852dad38e320b9d940f86db74d398c770f462118b35d2724efa13da97194491d96dd37c3c09cbef665953f2ee85ec83d88b88d11547a6f911c8217cca46defa2751e7f3ad"
++    },
++    {
++      "input_len": 2048,
++      "hash": "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a9a60bf80001410ec9eea6698cd537939fad4749edd484cb541aced55cd9bf54764d063f23f6f1e32e12958ba5cfeb1bf618ad094266d4fc3c968c2088f677454c288c67ba0dba337b9d91c7e1ba586dc9a5bc2d5e90c14f53a8863ac75655461cea8f9",
++      "keyed_hash": "879cf1fa2ea0e79126cb1063617a05b6ad9d0b696d0d757cf053439f60a99dd10173b961cd574288194b23ece278c330fbb8585485e74967f31352a8183aa782b2b22f26cdcadb61eed1a5bc144b8198fbb0c13abbf8e3192c145d0a5c21633b0ef86054f42809df823389ee40811a5910dcbd1018af31c3b43aa55201ed4edaac74fe",
++      "derive_key": "7b2945cb4fef70885cc5d78a87bf6f6207dd901ff239201351ffac04e1088a23e2c11a1ebffcea4d80447867b61badb1383d842d4e79645d48dd82ccba290769caa7af8eaa1bd78a2a5e6e94fbdab78d9c7b74e894879f6a515257ccf6f95056f4e25390f24f6b35ffbb74b766202569b1d797f2d4bd9d17524c720107f985f4ddc583"
++    },
++    {
++      "input_len": 2049,
++      "hash": "5f4d72f40d7a5f82b15ca2b2e44b1de3c2ef86c426c95c1af0b687952256303096de31d71d74103403822a2e0bc1eb193e7aecc9643a76b7bbc0c9f9c52e8783aae98764ca468962b5c2ec92f0c74eb5448d519713e09413719431c802f948dd5d90425a4ecdadece9eb178d80f26efccae630734dff63340285adec2aed3b51073ad3",
++      "keyed_hash": "9f29700902f7c86e514ddc4df1e3049f258b2472b6dd5267f61bf13983b78dd5f9a88abfefdfa1e00b418971f2b39c64ca621e8eb37fceac57fd0c8fc8e117d43b81447be22d5d8186f8f5919ba6bcc6846bd7d50726c06d245672c2ad4f61702c646499ee1173daa061ffe15bf45a631e2946d616a4c345822f1151284712f76b2b0e",
++      "derive_key": "2ea477c5515cc3dd606512ee72bb3e0e758cfae7232826f35fb98ca1bcbdf27316d8e9e79081a80b046b60f6a263616f33ca464bd78d79fa18200d06c7fc9bffd808cc4755277a7d5e09da0f29ed150f6537ea9bed946227ff184cc66a72a5f8c1e4bd8b04e81cf40fe6dc4427ad5678311a61f4ffc39d195589bdbc670f63ae70f4b6"
++    },
++    {
++      "input_len": 3072,
++      "hash": "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd29a3f6b0b978d6608335c09dc94ccf682f9951cdfc501bfe47b9c9189a6fc7b404d120258506341a6d802857322fbd20d3e5dae05b95c88793fa83db1cb08e7d8008d1599b6209d78336e24839724c191b2a52a80448306e0daa84a3fdb566661a37e11",
++      "keyed_hash": "044a0e7b172a312dc02a4c9a818c036ffa2776368d7f528268d2e6b5df19177022f302d0529e4174cc507c463671217975e81dab02b8fdeb0d7ccc7568dd22574c783a76be215441b32e91b9a904be8ea81f7a0afd14bad8ee7c8efc305ace5d3dd61b996febe8da4f56ca0919359a7533216e2999fc87ff7d8f176fbecb3d6f34278b",
++      "derive_key": "050df97f8c2ead654d9bb3ab8c9178edcd902a32f8495949feadcc1e0480c46b3604131bbd6e3ba573b6dd682fa0a63e5b165d39fc43a625d00207607a2bfeb65ff1d29292152e26b298868e3b87be95d6458f6f2ce6118437b632415abe6ad522874bcd79e4030a5e7bad2efa90a7a7c67e93f0a18fb28369d0a9329ab5c24134ccb0"
++    },
++    {
++      "input_len": 3073,
++      "hash": "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd39a27ae3b79d68d89da9bf25bc27139ae65a324918a5f9b7828181e52cf373c84f35b639b7fccbb985b6f2fa56aea0c18f531203497b8bbd3a07ceb5926f1cab74d14bd66486d9a91eba99059a98bd1cd25876b2af5a76c3e9eed554ed72ea952b603bf",
++      "keyed_hash": "68dede9bef00ba89e43f31a6825f4cf433389fedae75c04ee9f0cf16a427c95a96d6da3fe985054d3478865be9a092250839a697bbda74e279e8a9e69f0025e4cfddd6cfb434b1cd9543aaf97c635d1b451a4386041e4bb100f5e45407cbbc24fa53ea2de3536ccb329e4eb9466ec37093a42cf62b82903c696a93a50b702c80f3c3c5",
++      "derive_key": "72613c9ec9ff7e40f8f5c173784c532ad852e827dba2bf85b2ab4b76f7079081576288e552647a9d86481c2cae75c2dd4e7c5195fb9ada1ef50e9c5098c249d743929191441301c69e1f48505a4305ec1778450ee48b8e69dc23a25960fe33070ea549119599760a8a2d28aeca06b8c5e9ba58bc19e11fe57b6ee98aa44b2a8e6b14a5"
++    },
++    {
++      "input_len": 4096,
++      "hash": "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e9690289e9409ddb1b99768eafe1623da896faf7e1114bebeadc1be30829b6f8af707d85c298f4f0ff4d9438aef948335612ae921e76d411c3a9111df62d27eaf871959ae0062b5492a0feb98ef3ed4af277f5395172dbe5c311918ea0074ce0036454f620",
++      "keyed_hash": "befc660aea2f1718884cd8deb9902811d332f4fc4a38cf7c7300d597a081bfc0bbb64a36edb564e01e4b4aaf3b060092a6b838bea44afebd2deb8298fa562b7b597c757b9df4c911c3ca462e2ac89e9a787357aaf74c3b56d5c07bc93ce899568a3eb17d9250c20f6c5f6c1e792ec9a2dcb715398d5a6ec6d5c54f586a00403a1af1de",
++      "derive_key": "1e0d7f3db8c414c97c6307cbda6cd27ac3b030949da8e23be1a1a924ad2f25b9d78038f7b198596c6cc4a9ccf93223c08722d684f240ff6569075ed81591fd93f9fff1110b3a75bc67e426012e5588959cc5a4c192173a03c00731cf84544f65a2fb9378989f72e9694a6a394a8a30997c2e67f95a504e631cd2c5f55246024761b245"
++    },
++    {
++      "input_len": 4097,
++      "hash": "9b4052b38f1c5fc8b1f9ff7ac7b27cd242487b3d890d15c96a1c25b8aa0fb99505f91b0b5600a11251652eacfa9497b31cd3c409ce2e45cfe6c0a016967316c426bd26f619eab5d70af9a418b845c608840390f361630bd497b1ab44019316357c61dbe091ce72fc16dc340ac3d6e009e050b3adac4b5b2c92e722cffdc46501531956",
++      "keyed_hash": "00df940cd36bb9fa7cbbc3556744e0dbc8191401afe70520ba292ee3ca80abbc606db4976cfdd266ae0abf667d9481831ff12e0caa268e7d3e57260c0824115a54ce595ccc897786d9dcbf495599cfd90157186a46ec800a6763f1c59e36197e9939e900809f7077c102f888caaf864b253bc41eea812656d46742e4ea42769f89b83f",
++      "derive_key": "aca51029626b55fda7117b42a7c211f8c6e9ba4fe5b7a8ca922f34299500ead8a897f66a400fed9198fd61dd2d58d382458e64e100128075fc54b860934e8de2e84170734b06e1d212a117100820dbc48292d148afa50567b8b84b1ec336ae10d40c8c975a624996e12de31abbe135d9d159375739c333798a80c64ae895e51e22f3ad"
++    },
++    {
++      "input_len": 5120,
++      "hash": "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833acc61c8fdc114a2010ce8038c853e121e1544985133fccdd0a2d507e8e615e611e9a0ba4f47915f49e53d721816a9198e8b30f12d20ec3689989175f1bf7a300eee0d9321fad8da232ece6efb8e9fd81b42ad161f6b9550a069e66b11b40487a5f5059",
++      "keyed_hash": "2c493e48e9b9bf31e0553a22b23503c0a3388f035cece68eb438d22fa1943e209b4dc9209cd80ce7c1f7c9a744658e7e288465717ae6e56d5463d4f80cdb2ef56495f6a4f5487f69749af0c34c2cdfa857f3056bf8d807336a14d7b89bf62bef2fb54f9af6a546f818dc1e98b9e07f8a5834da50fa28fb5874af91bf06020d1bf0120e",
++      "derive_key": "7a7acac8a02adcf3038d74cdd1d34527de8a0fcc0ee3399d1262397ce5817f6055d0cefd84d9d57fe792d65a278fd20384ac6c30fdb340092f1a74a92ace99c482b28f0fc0ef3b923e56ade20c6dba47e49227166251337d80a037e987ad3a7f728b5ab6dfafd6e2ab1bd583a95d9c895ba9c2422c24ea0f62961f0dca45cad47bfa0d"
++    },
++    {
++      "input_len": 5121,
++      "hash": "628bd2cb2004694adaab7bbd778a25df25c47b9d4155a55f8fbd79f2fe154cff96adaab0613a6146cdaabe498c3a94e529d3fc1da2bd08edf54ed64d40dcd6777647eac51d8277d70219a9694334a68bc8f0f23e20b0ff70ada6f844542dfa32cd4204ca1846ef76d811cdb296f65e260227f477aa7aa008bac878f72257484f2b6c95",
++      "keyed_hash": "6ccf1c34753e7a044db80798ecd0782a8f76f33563accaddbfbb2e0ea4b2d0240d07e63f13667a8d1490e5e04f13eb617aea16a8c8a5aaed1ef6fbde1b0515e3c81050b361af6ead126032998290b563e3caddeaebfab592e155f2e161fb7cba939092133f23f9e65245e58ec23457b78a2e8a125588aad6e07d7f11a85b88d375b72d",
++      "derive_key": "b07f01e518e702f7ccb44a267e9e112d403a7b3f4883a47ffbed4b48339b3c341a0add0ac032ab5aaea1e4e5b004707ec5681ae0fcbe3796974c0b1cf31a194740c14519273eedaabec832e8a784b6e7cfc2c5952677e6c3f2c3914454082d7eb1ce1766ac7d75a4d3001fc89544dd46b5147382240d689bbbaefc359fb6ae30263165"
++    },
++    {
++      "input_len": 6144,
++      "hash": "3e2e5b74e048f3add6d21faab3f83aa44d3b2278afb83b80b3c35164ebeca2054d742022da6fdda444ebc384b04a54c3ac5839b49da7d39f6d8a9db03deab32aade156c1c0311e9b3435cde0ddba0dce7b26a376cad121294b689193508dd63151603c6ddb866ad16c2ee41585d1633a2cea093bea714f4c5d6b903522045b20395c83",
++      "keyed_hash": "3d6b6d21281d0ade5b2b016ae4034c5dec10ca7e475f90f76eac7138e9bc8f1dc35754060091dc5caf3efabe0603c60f45e415bb3407db67e6beb3d11cf8e4f7907561f05dace0c15807f4b5f389c841eb114d81a82c02a00b57206b1d11fa6e803486b048a5ce87105a686dee041207e095323dfe172df73deb8c9532066d88f9da7e",
++      "derive_key": "2a95beae63ddce523762355cf4b9c1d8f131465780a391286a5d01abb5683a1597099e3c6488aab6c48f3c15dbe1942d21dbcdc12115d19a8b8465fb54e9053323a9178e4275647f1a9927f6439e52b7031a0b465c861a3fc531527f7758b2b888cf2f20582e9e2c593709c0a44f9c6e0f8b963994882ea4168827823eef1f64169fef"
++    },
++    {
++      "input_len": 6145,
++      "hash": "f1323a8631446cc50536a9f705ee5cb619424d46887f3c376c695b70e0f0507f18a2cfdd73c6e39dd75ce7c1c6e3ef238fd54465f053b25d21044ccb2093beb015015532b108313b5829c3621ce324b8e14229091b7c93f32db2e4e63126a377d2a63a3597997d4f1cba59309cb4af240ba70cebff9a23d5e3ff0cdae2cfd54e070022",
++      "keyed_hash": "9ac301e9e39e45e3250a7e3b3df701aa0fb6889fbd80eeecf28dbc6300fbc539f3c184ca2f59780e27a576c1d1fb9772e99fd17881d02ac7dfd39675aca918453283ed8c3169085ef4a466b91c1649cc341dfdee60e32231fc34c9c4e0b9a2ba87ca8f372589c744c15fd6f985eec15e98136f25beeb4b13c4e43dc84abcc79cd4646c",
++      "derive_key": "379bcc61d0051dd489f686c13de00d5b14c505245103dc040d9e4dd1facab8e5114493d029bdbd295aaa744a59e31f35c7f52dba9c3642f773dd0b4262a9980a2aef811697e1305d37ba9d8b6d850ef07fe41108993180cf779aeece363704c76483458603bbeeb693cffbbe5588d1f3535dcad888893e53d977424bb707201569a8d2"
++    },
++    {
++      "input_len": 7168,
++      "hash": "61da957ec2499a95d6b8023e2b0e604ec7f6b50e80a9678b89d2628e99ada77a5707c321c83361793b9af62a40f43b523df1c8633cecb4cd14d00bdc79c78fca5165b863893f6d38b02ff7236c5a9a8ad2dba87d24c547cab046c29fc5bc1ed142e1de4763613bb162a5a538e6ef05ed05199d751f9eb58d332791b8d73fb74e4fce95",
++      "keyed_hash": "b42835e40e9d4a7f42ad8cc04f85a963a76e18198377ed84adddeaecacc6f3fca2f01d5277d69bb681c70fa8d36094f73ec06e452c80d2ff2257ed82e7ba348400989a65ee8daa7094ae0933e3d2210ac6395c4af24f91c2b590ef87d7788d7066ea3eaebca4c08a4f14b9a27644f99084c3543711b64a070b94f2c9d1d8a90d035d52",
++      "derive_key": "11c37a112765370c94a51415d0d651190c288566e295d505defdad895dae223730d5a5175a38841693020669c7638f40b9bc1f9f39cf98bda7a5b54ae24218a800a2116b34665aa95d846d97ea988bfcb53dd9c055d588fa21ba78996776ea6c40bc428b53c62b5f3ccf200f647a5aae8067f0ea1976391fcc72af1945100e2a6dcb88"
++    },
++    {
++      "input_len": 7169,
++      "hash": "a003fc7a51754a9b3c7fae0367ab3d782dccf28855a03d435f8cfe74605e781798a8b20534be1ca9eb2ae2df3fae2ea60e48c6fb0b850b1385b5de0fe460dbe9d9f9b0d8db4435da75c601156df9d047f4ede008732eb17adc05d96180f8a73548522840779e6062d643b79478a6e8dbce68927f36ebf676ffa7d72d5f68f050b119c8",
++      "keyed_hash": "ed9b1a922c046fdb3d423ae34e143b05ca1bf28b710432857bf738bcedbfa5113c9e28d72fcbfc020814ce3f5d4fc867f01c8f5b6caf305b3ea8a8ba2da3ab69fabcb438f19ff11f5378ad4484d75c478de425fb8e6ee809b54eec9bdb184315dc856617c09f5340451bf42fd3270a7b0b6566169f242e533777604c118a6358250f54",
++      "derive_key": "554b0a5efea9ef183f2f9b931b7497995d9eb26f5c5c6dad2b97d62fc5ac31d99b20652c016d88ba2a611bbd761668d5eda3e568e940faae24b0d9991c3bd25a65f770b89fdcadabcb3d1a9c1cb63e69721cacf1ae69fefdcef1e3ef41bc5312ccc17222199e47a26552c6adc460cf47a72319cb5039369d0060eaea59d6c65130f1dd"
++    },
++    {
++      "input_len": 8192,
++      "hash": "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a635fe51a27db045a567c1ad51be5aa34c01c6651c4d9b5b5ac5d0fd58cf18dd61a47778566b797a8c67df7b1d60b97b19288d2d877bb2df417ace009dcb0241ca1257d62712b6a4043b4ff33f690d849da91ea3bf711ed583cb7b7a7da2839ba71309bbf",
++      "keyed_hash": "dc9637c8845a770b4cbf76b8daec0eebf7dc2eac11498517f08d44c8fc00d58a4834464159dcbc12a0ba0c6d6eb41bac0ed6585cabfe0aca36a375e6c5480c22afdc40785c170f5a6b8a1107dbee282318d00d915ac9ed1143ad40765ec120042ee121cd2baa36250c618adaf9e27260fda2f94dea8fb6f08c04f8f10c78292aa46102",
++      "derive_key": "ad01d7ae4ad059b0d33baa3c01319dcf8088094d0359e5fd45d6aeaa8b2d0c3d4c9e58958553513b67f84f8eac653aeeb02ae1d5672dcecf91cd9985a0e67f4501910ecba25555395427ccc7241d70dc21c190e2aadee875e5aae6bf1912837e53411dabf7a56cbf8e4fb780432b0d7fe6cec45024a0788cf5874616407757e9e6bef7"
++    },
++    {
++      "input_len": 8193,
++      "hash": "bab6c09cb8ce8cf459261398d2e7aef35700bf488116ceb94a36d0f5f1b7bc3bb2282aa69be089359ea1154b9a9286c4a56af4de975a9aa4a5c497654914d279bea60bb6d2cf7225a2fa0ff5ef56bbe4b149f3ed15860f78b4e2ad04e158e375c1e0c0b551cd7dfc82f1b155c11b6b3ed51ec9edb30d133653bb5709d1dbd55f4e1ff6",
++      "keyed_hash": "954a2a75420c8d6547e3ba5b98d963e6fa6491addc8c023189cc519821b4a1f5f03228648fd983aef045c2fa8290934b0866b615f585149587dda2299039965328835a2b18f1d63b7e300fc76ff260b571839fe44876a4eae66cbac8c67694411ed7e09df51068a22c6e67d6d3dd2cca8ff12e3275384006c80f4db68023f24eebba57",
++      "derive_key": "af1e0346e389b17c23200270a64aa4e1ead98c61695d917de7d5b00491c9b0f12f20a01d6d622edf3de026a4db4e4526225debb93c1237934d71c7340bb5916158cbdafe9ac3225476b6ab57a12357db3abbad7a26c6e66290e44034fb08a20a8d0ec264f309994d2810c49cfba6989d7abb095897459f5425adb48aba07c5fb3c83c0"
++    },
++    {
++      "input_len": 16384,
++      "hash": "f875d6646de28985646f34ee13be9a576fd515f76b5b0a26bb324735041ddde49d764c270176e53e97bdffa58d549073f2c660be0e81293767ed4e4929f9ad34bbb39a529334c57c4a381ffd2a6d4bfdbf1482651b172aa883cc13408fa67758a3e47503f93f87720a3177325f7823251b85275f64636a8f1d599c2e49722f42e93893",
++      "keyed_hash": "9e9fc4eb7cf081ea7c47d1807790ed211bfec56aa25bb7037784c13c4b707b0df9e601b101e4cf63a404dfe50f2e1865bb12edc8fca166579ce0c70dba5a5c0fc960ad6f3772183416a00bd29d4c6e651ea7620bb100c9449858bf14e1ddc9ecd35725581ca5b9160de04060045993d972571c3e8f71e9d0496bfa744656861b169d65",
++      "derive_key": "160e18b5878cd0df1c3af85eb25a0db5344d43a6fbd7a8ef4ed98d0714c3f7e160dc0b1f09caa35f2f417b9ef309dfe5ebd67f4c9507995a531374d099cf8ae317542e885ec6f589378864d3ea98716b3bbb65ef4ab5e0ab5bb298a501f19a41ec19af84a5e6b428ecd813b1a47ed91c9657c3fba11c406bc316768b58f6802c9e9b57"
++    },
++    {
++      "input_len": 31744,
++      "hash": "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47860cc51f2b0c28a7b77304bd55fe73af663c02d3f52ea053ba43431ca5bab7bfea2f5e9d7121770d88f70ae9649ea713087d1914f7f312147e247f87eb2d4ffef0ac978bf7b6579d57d533355aa20b8b77b13fd09748728a5cc327a8ec470f4013226f",
++      "keyed_hash": "efa53b389ab67c593dba624d898d0f7353ab99e4ac9d42302ee64cbf9939a4193a7258db2d9cd32a7a3ecfce46144114b15c2fcb68a618a976bd74515d47be08b628be420b5e830fade7c080e351a076fbc38641ad80c736c8a18fe3c66ce12f95c61c2462a9770d60d0f77115bbcd3782b593016a4e728d4c06cee4505cb0c08a42ec",
++      "derive_key": "39772aef80e0ebe60596361e45b061e8f417429d529171b6764468c22928e28e9759adeb797a3fbf771b1bcea30150a020e317982bf0d6e7d14dd9f064bc11025c25f31e81bd78a921db0174f03dd481d30e93fd8e90f8b2fee209f849f2d2a52f31719a490fb0ba7aea1e09814ee912eba111a9fde9d5c274185f7bae8ba85d300a2b"
++    },
++    {
++      "input_len": 100000,
++      "hash": "d93c23eedaf165a7e0be908ba86f1a7a520d568d2d13cde787c8580c5c72cc54902b765d0e69ff7f278ef2f8bb839b673f0db20afa0566c78965ad819674822fd11a507251555fc6daec7437074bc7b7307dfe122411b3676a932b5b0360d5ad495f8e7431d3d025fac5b4e955ce893a3504f2569f838eea47cf1bb21c4ae659db522f",
++      "keyed_hash": "74c836d008247adebbc032d1bced2e71d19050b5c39fa03c43d4160ad8d170732f3b73e374a4500825c13d2c8c9384ce12c033adc49245ce42f50d5b48237397b8447bd414b0693bef98518db8a3494e6e8e3abc931f92f472d938f07eac97d1cc69b375426bce26c5e829b5b41cacbb5543544977749d503fa78309e7a158640e579c",
++      "derive_key": "039c0c0d76eacefea9c8d042698bd012d3cef4091ed5c5a7e32a30e4d51718930a99481bb11214d9e9e79e58d11875a789447731a887aa77499843148d35b1752c6314af6d36559341bd6895c5ee0a452c99cb47a9b22dfe36042932fc9a423d245b91b6246c85e4b0d415cbece3e0545d6e242853da7f3dd1f9b0f146ec72706b8c28"
++    }
++  ]
++}
+diff --git a/eth/backend.go b/eth/backend.go
+index 92c60b6dfad6d95bac90e4a83adfaae97bf2801a..471aa759cad5a7d3d9ab58ff695d984cb73c21b3 100644
+--- a/eth/backend.go
++++ b/eth/backend.go
+@@ -286,6 +286,9 @@ func New(stack *node.Node, config *ethconfig.Config) (*Ethereum, error) {
+ 	if config.OverrideBenchFork != nil {
+ 		overrides.OverrideBenchFork = config.OverrideBenchFork
+ 	}
++	if config.OverrideBenchFork2 != nil {
++		overrides.OverrideBenchFork2 = config.OverrideBenchFork2
++	}
+ 	if config.OverrideBPO1 != nil {
+ 		overrides.OverrideBPO1 = config.OverrideBPO1
+ 	}
+diff --git a/eth/catalyst/api.go b/eth/catalyst/api.go
+index a068ef2e1e98f0c0ee72e423cb1aa256020fe495..c0da1bba5c724aab06ce15be66ee13bd3d439f04 100644
+--- a/eth/catalyst/api.go
++++ b/eth/catalyst/api.go
+@@ -231,7 +231,7 @@ func (api *ConsensusAPI) ForkchoiceUpdatedV4(ctx context.Context, update engine.
+ 			return engine.STATUS_INVALID, attributesErr("missing slot number")
+ 		case params.TargetGasLimit == nil:
+ 			return engine.STATUS_INVALID, attributesErr("missing target gas limit")
+-		case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
++		case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork, forks.BenchFork2):
+ 			return engine.STATUS_INVALID, unsupportedForkErr("fcuV4 must only be called for amsterdam payloads")
+ 		}
+ 	}
+@@ -518,6 +518,7 @@ func (api *ConsensusAPI) GetPayloadV6(payloadID engine.PayloadID) (*engine.Execu
+ 		[]forks.Fork{
+ 			forks.Amsterdam,
+ 			forks.BenchFork,
++			forks.BenchFork2,
+ 		})
+ }
+ 
+@@ -875,7 +876,7 @@ func (api *ConsensusAPI) NewPayloadV5(ctx context.Context, params engine.Executa
+ 		return invalidStatus, paramsErr("nil slotnumber post-amsterdam")
+ 	case params.BlockAccessList == nil:
+ 		return invalidStatus, paramsErr("nil block access list post-amsterdam")
+-	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
++	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork, forks.BenchFork2):
+ 		return invalidStatus, unsupportedForkErr("newPayloadV5 must only be called for amsterdam payloads")
+ 	}
+ 	requests := convertRequests(executionRequests)
+diff --git a/eth/catalyst/simulated_beacon.go b/eth/catalyst/simulated_beacon.go
+index 5b858985c16a61ae4295c312d9b6f937756350d0..1253902b273e8f3d97f331c66ffe68ef2a1b83f8 100644
+--- a/eth/catalyst/simulated_beacon.go
++++ b/eth/catalyst/simulated_beacon.go
+@@ -104,7 +104,7 @@ type SimulatedBeacon struct {
+ 
+ func payloadVersion(config *params.ChainConfig, time uint64) engine.PayloadVersion {
+ 	switch config.LatestFork(time) {
+-	case forks.Amsterdam, forks.BenchFork:
++	case forks.Amsterdam, forks.BenchFork, forks.BenchFork2:
+ 		return engine.PayloadV4
+ 	case forks.Bogota, forks.BPO5, forks.BPO4, forks.BPO3, forks.BPO2, forks.BPO1, forks.Osaka, forks.Prague, forks.Cancun:
+ 		return engine.PayloadV3
+diff --git a/eth/catalyst/witness.go b/eth/catalyst/witness.go
+index 4db6fd69d63c9a272947061f65f7cc4dd571f59d..e46ffacc1599c53b0eefdfb86048ea0402391ca8 100644
+--- a/eth/catalyst/witness.go
++++ b/eth/catalyst/witness.go
+@@ -182,7 +182,7 @@ func (api *ConsensusAPI) NewPayloadWithWitnessV5(ctx context.Context, params eng
+ 		return invalidStatus, paramsErr("nil block access list post-amsterdam")
+ 	case params.SlotNumber == nil:
+ 		return invalidStatus, paramsErr("nil slotnumber post-amsterdam")
+-	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
++	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork, forks.BenchFork2):
+ 		return invalidStatus, unsupportedForkErr("newPayloadV5 must only be called for amsterdam payloads")
+ 	}
+ 	requests := convertRequests(executionRequests)
+diff --git a/eth/ethconfig/config.go b/eth/ethconfig/config.go
+index 0d7b83c6c350a3d3af129b434d7fe4b29b31c6df..2b3eb6f9486557748f85865cdd31878cdb6049ee 100644
+--- a/eth/ethconfig/config.go
++++ b/eth/ethconfig/config.go
+@@ -215,6 +215,9 @@ type Config struct {
+ 	// OverrideBenchFork (TODO: remove after the fork)
+ 	OverrideBenchFork *uint64 `toml:",omitempty"`
+ 
++	// OverrideBenchFork2 (TODO: remove after the fork)
++	OverrideBenchFork2 *uint64 `toml:",omitempty"`
++
+ 	// OverrideBPO1 (TODO: remove after the fork)
+ 	OverrideBPO1 *uint64 `toml:",omitempty"`
+ 
+diff --git a/eth/ethconfig/gen_config.go b/eth/ethconfig/gen_config.go
+index 5987c9914c16f6555eeaa41368dc66b252b215eb..bd2258722d5c8863a3099d11655b4ce91bba1907 100644
+--- a/eth/ethconfig/gen_config.go
++++ b/eth/ethconfig/gen_config.go
+@@ -66,6 +66,7 @@ func (c Config) MarshalTOML() (interface{}, error) {
+ 		OverrideOsaka           *uint64       `toml:",omitempty"`
+ 		OverrideAmsterdam       *uint64       `toml:",omitempty"`
+ 		OverrideBenchFork      *uint64       `toml:",omitempty"`
++		OverrideBenchFork2     *uint64       `toml:",omitempty"`
+ 		OverrideBPO1            *uint64       `toml:",omitempty"`
+ 		OverrideBPO2            *uint64       `toml:",omitempty"`
+ 		OverrideUBT             *uint64       `toml:",omitempty"`
+@@ -123,6 +124,7 @@ func (c Config) MarshalTOML() (interface{}, error) {
+ 	enc.OverrideOsaka = c.OverrideOsaka
+ 	enc.OverrideAmsterdam = c.OverrideAmsterdam
+ 	enc.OverrideBenchFork = c.OverrideBenchFork
++	enc.OverrideBenchFork2 = c.OverrideBenchFork2
+ 	enc.OverrideBPO1 = c.OverrideBPO1
+ 	enc.OverrideBPO2 = c.OverrideBPO2
+ 	enc.OverrideUBT = c.OverrideUBT
+@@ -184,6 +186,7 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
+ 		OverrideOsaka           *uint64        `toml:",omitempty"`
+ 		OverrideAmsterdam       *uint64        `toml:",omitempty"`
+ 		OverrideBenchFork      *uint64        `toml:",omitempty"`
++		OverrideBenchFork2     *uint64        `toml:",omitempty"`
+ 		OverrideBPO1            *uint64        `toml:",omitempty"`
+ 		OverrideBPO2            *uint64        `toml:",omitempty"`
+ 		OverrideUBT             *uint64        `toml:",omitempty"`
+@@ -342,6 +345,9 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
+ 	if dec.OverrideBenchFork != nil {
+ 		c.OverrideBenchFork = dec.OverrideBenchFork
+ 	}
++	if dec.OverrideBenchFork2 != nil {
++		c.OverrideBenchFork2 = dec.OverrideBenchFork2
++	}
+ 	if dec.OverrideBPO1 != nil {
+ 		c.OverrideBPO1 = dec.OverrideBPO1
+ 	}
+diff --git a/params/config.go b/params/config.go
+index 0e29b8121655c90edf3f889e21a1968742f6939e..6041be3c31a911d2014aeba539ef80fb57714718 100644
+--- a/params/config.go
++++ b/params/config.go
+@@ -453,19 +453,20 @@ type ChainConfig struct {
+ 
+ 	// Fork scheduling was switched from blocks to timestamps here
+ 
+-	ShanghaiTime   *uint64 `json:"shanghaiTime,omitempty"`   // Shanghai switch time (nil = no fork, 0 = already on shanghai)
+-	CancunTime     *uint64 `json:"cancunTime,omitempty"`     // Cancun switch time (nil = no fork, 0 = already on cancun)
+-	PragueTime     *uint64 `json:"pragueTime,omitempty"`     // Prague switch time (nil = no fork, 0 = already on prague)
+-	OsakaTime      *uint64 `json:"osakaTime,omitempty"`      // Osaka switch time (nil = no fork, 0 = already on osaka)
+-	BPO1Time       *uint64 `json:"bpo1Time,omitempty"`       // BPO1 switch time (nil = no fork, 0 = already on bpo1)
+-	BPO2Time       *uint64 `json:"bpo2Time,omitempty"`       // BPO2 switch time (nil = no fork, 0 = already on bpo2)
+-	BPO3Time       *uint64 `json:"bpo3Time,omitempty"`       // BPO3 switch time (nil = no fork, 0 = already on bpo3)
+-	BPO4Time       *uint64 `json:"bpo4Time,omitempty"`       // BPO4 switch time (nil = no fork, 0 = already on bpo4)
+-	BPO5Time       *uint64 `json:"bpo5Time,omitempty"`       // BPO5 switch time (nil = no fork, 0 = already on bpo5)
+-	AmsterdamTime  *uint64 `json:"amsterdamTime,omitempty"`  // Amsterdam switch time (nil = no fork, 0 = already on amsterdam)
+-	BenchForkTime *uint64 `json:"benchForkTime,omitempty"` // BenchFork switch time (nil = no fork, 0 = already on benchfork)
+-	BogotaTime     *uint64 `json:"bogotaTime,omitempty"`     // Bogota switch time (nil = no fork, 0 = already on bogota)
+-	UBTTime        *uint64 `json:"ubtTime,omitempty"`        // UBT switch time (nil = no fork, 0 = already on UBT)
++	ShanghaiTime    *uint64 `json:"shanghaiTime,omitempty"`    // Shanghai switch time (nil = no fork, 0 = already on shanghai)
++	CancunTime      *uint64 `json:"cancunTime,omitempty"`      // Cancun switch time (nil = no fork, 0 = already on cancun)
++	PragueTime      *uint64 `json:"pragueTime,omitempty"`      // Prague switch time (nil = no fork, 0 = already on prague)
++	OsakaTime       *uint64 `json:"osakaTime,omitempty"`       // Osaka switch time (nil = no fork, 0 = already on osaka)
++	BPO1Time        *uint64 `json:"bpo1Time,omitempty"`        // BPO1 switch time (nil = no fork, 0 = already on bpo1)
++	BPO2Time        *uint64 `json:"bpo2Time,omitempty"`        // BPO2 switch time (nil = no fork, 0 = already on bpo2)
++	BPO3Time        *uint64 `json:"bpo3Time,omitempty"`        // BPO3 switch time (nil = no fork, 0 = already on bpo3)
++	BPO4Time        *uint64 `json:"bpo4Time,omitempty"`        // BPO4 switch time (nil = no fork, 0 = already on bpo4)
++	BPO5Time        *uint64 `json:"bpo5Time,omitempty"`        // BPO5 switch time (nil = no fork, 0 = already on bpo5)
++	AmsterdamTime   *uint64 `json:"amsterdamTime,omitempty"`   // Amsterdam switch time (nil = no fork, 0 = already on amsterdam)
++	BenchForkTime  *uint64 `json:"benchForkTime,omitempty"`  // BenchFork switch time (nil = no fork, 0 = already on benchfork)
++	BenchFork2Time *uint64 `json:"benchFork2Time,omitempty"` // BenchFork2 switch time (nil = no fork, 0 = already on benchfork2)
++	BogotaTime      *uint64 `json:"bogotaTime,omitempty"`      // Bogota switch time (nil = no fork, 0 = already on bogota)
++	UBTTime         *uint64 `json:"ubtTime,omitempty"`         // UBT switch time (nil = no fork, 0 = already on UBT)
+ 
+ 	// TerminalTotalDifficulty is the amount of total difficulty reached by
+ 	// the network that triggers the consensus upgrade.
+@@ -605,6 +606,9 @@ func (c *ChainConfig) String() string {
+ 	if c.BenchForkTime != nil {
+ 		result += fmt.Sprintf(", BenchForkTime: %v", *c.BenchForkTime)
+ 	}
++	if c.BenchFork2Time != nil {
++		result += fmt.Sprintf(", BenchFork2Time: %v", *c.BenchFork2Time)
++	}
+ 	if c.BogotaTime != nil {
+ 		result += fmt.Sprintf(", BogotaTime: %v", *c.BogotaTime)
+ 	}
+@@ -706,6 +710,9 @@ func (c *ChainConfig) Description() string {
+ 	if c.BenchForkTime != nil {
+ 		banner += fmt.Sprintf(" - BenchFork:                  @%-10v\n", *c.BenchForkTime)
+ 	}
++	if c.BenchFork2Time != nil {
++		banner += fmt.Sprintf(" - BenchFork2:                 @%-10v\n", *c.BenchFork2Time)
++	}
+ 	if c.BogotaTime != nil {
+ 		banner += fmt.Sprintf(" - Bogota:                      @%-10v\n", *c.BogotaTime)
+ 	}
+@@ -891,6 +898,11 @@ func (c *ChainConfig) IsBenchFork(num *big.Int, time uint64) bool {
+ 	return c.IsLondon(num) && isTimestampForked(c.BenchForkTime, time)
+ }
+ 
++// IsBenchFork2 returns whether time is either equal to the BenchFork2 fork time or greater.
++func (c *ChainConfig) IsBenchFork2(num *big.Int, time uint64) bool {
++	return c.IsLondon(num) && isTimestampForked(c.BenchFork2Time, time)
++}
++
+ // IsBogota returns whether time is either equal to the Bogota fork time or greater.
+ func (c *ChainConfig) IsBogota(num *big.Int, time uint64) bool {
+ 	return c.IsLondon(num) && isTimestampForked(c.BogotaTime, time)
+@@ -983,6 +995,7 @@ func (c *ChainConfig) CheckConfigForkOrder() error {
+ 		{name: "bpo5", timestamp: c.BPO5Time, optional: true},
+ 		{name: "amsterdam", timestamp: c.AmsterdamTime, optional: true},
+ 		{name: "benchFork", timestamp: c.BenchForkTime, optional: true},
++		{name: "benchFork2", timestamp: c.BenchFork2Time, optional: true},
+ 		{name: "bogota", timestamp: c.BogotaTime, optional: true},
+ 	} {
+ 		if lastFork.name != "" {
+@@ -1024,6 +1037,10 @@ func (c *ChainConfig) CheckConfigForkOrder() error {
+ 	if c.BenchForkTime != nil && c.AmsterdamTime == nil {
+ 		return fmt.Errorf("unsupported fork ordering: amsterdam not enabled, but benchFork enabled at timestamp %v", *c.BenchForkTime)
+ 	}
++	// BenchFork2 inherits all BenchFork rules, so it cannot be scheduled without BenchFork.
++	if c.BenchFork2Time != nil && c.BenchForkTime == nil {
++		return fmt.Errorf("unsupported fork ordering: benchFork not enabled, but benchFork2 enabled at timestamp %v", *c.BenchFork2Time)
++	}
+ 
+ 	// Check that all forks with blobs explicitly define the blob schedule configuration.
+ 	bsc := c.BlobScheduleConfig
+@@ -1163,6 +1180,9 @@ func (c *ChainConfig) checkCompatible(newcfg *ChainConfig, headNumber *big.Int,
+ 	if isForkTimestampIncompatible(c.BenchForkTime, newcfg.BenchForkTime, headTimestamp) {
+ 		return newTimestampCompatError("BenchFork fork timestamp", c.BenchForkTime, newcfg.BenchForkTime)
+ 	}
++	if isForkTimestampIncompatible(c.BenchFork2Time, newcfg.BenchFork2Time, headTimestamp) {
++		return newTimestampCompatError("BenchFork2 fork timestamp", c.BenchFork2Time, newcfg.BenchFork2Time)
++	}
+ 	if isForkTimestampIncompatible(c.BogotaTime, newcfg.BogotaTime, headTimestamp) {
+ 		return newTimestampCompatError("Bogota fork timestamp", c.BogotaTime, newcfg.BogotaTime)
+ 	}
+@@ -1187,6 +1207,8 @@ func (c *ChainConfig) LatestFork(time uint64) forks.Fork {
+ 	switch {
+ 	case c.IsBogota(london, time):
+ 		return forks.Bogota
++	case c.IsBenchFork2(london, time):
++		return forks.BenchFork2
+ 	case c.IsBenchFork(london, time):
+ 		return forks.BenchFork
+ 	case c.IsAmsterdam(london, time):
+@@ -1274,6 +1296,8 @@ func (c *ChainConfig) Timestamp(fork forks.Fork) *uint64 {
+ 	switch {
+ 	case fork == forks.Bogota:
+ 		return c.BogotaTime
++	case fork == forks.BenchFork2:
++		return c.BenchFork2Time
+ 	case fork == forks.BenchFork:
+ 		return c.BenchForkTime
+ 	case fork == forks.Amsterdam:
+@@ -1436,12 +1460,12 @@ func (err *ConfigCompatError) Error() string {
+ // Rules is a one time interface meaning that it shouldn't be used in between transition
+ // phases.
+ type Rules struct {
+-	IsHomestead, IsEIP150, IsEIP155, IsEIP158               bool
+-	IsEIP2929, IsEIP4762                                    bool
+-	IsByzantium, IsConstantinople, IsPetersburg, IsIstanbul bool
+-	IsBerlin, IsLondon                                      bool
+-	IsMerge, IsShanghai, IsCancun, IsPrague, IsOsaka        bool
+-	IsAmsterdam, IsBenchFork, IsBogota, IsUBT              bool
++	IsHomestead, IsEIP150, IsEIP155, IsEIP158                 bool
++	IsEIP2929, IsEIP4762                                      bool
++	IsByzantium, IsConstantinople, IsPetersburg, IsIstanbul   bool
++	IsBerlin, IsLondon                                        bool
++	IsMerge, IsShanghai, IsCancun, IsPrague, IsOsaka          bool
++	IsAmsterdam, IsBenchFork, IsBenchFork2, IsBogota, IsUBT bool
+ }
+ 
+ // Rules ensures c's ChainID is not nil.
+@@ -1468,6 +1492,7 @@ func (c *ChainConfig) Rules(num *big.Int, isMerge bool, timestamp uint64) Rules
+ 		IsOsaka:          isMerge && c.IsOsaka(num, timestamp),
+ 		IsAmsterdam:      isMerge && c.IsAmsterdam(num, timestamp),
+ 		IsBenchFork:     isMerge && c.IsBenchFork(num, timestamp),
++		IsBenchFork2:    isMerge && c.IsBenchFork2(num, timestamp),
+ 		IsBogota:         isMerge && c.IsBogota(num, timestamp),
+ 		IsUBT:            isUBT,
+ 		IsEIP4762:        isUBT,
+diff --git a/params/forks/forks.go b/params/forks/forks.go
+index ab722a041f6fb4a82f5b83b976a206e789c89cbf..fd6686b0173390a4200425249a2b756012dbf665 100644
+--- a/params/forks/forks.go
++++ b/params/forks/forks.go
+@@ -47,6 +47,7 @@ const (
+ 	BPO5
+ 	Amsterdam
+ 	BenchFork
++	BenchFork2
+ 	Bogota
+ )
+ 
+@@ -87,5 +88,6 @@ var forkToString = map[Fork]string{
+ 	BPO5:             "BPO5",
+ 	Amsterdam:        "Amsterdam",
+ 	BenchFork:       "BenchFork",
++	BenchFork2:      "BenchFork2",
+ 	Bogota:           "Bogota",
+ }
+diff --git a/tests/init.go b/tests/init.go
+index 150b7c0c5951555264b94edcabf760e3ff1e6544..e40af93d586c7d9efbe9e2c98519a51d32552843 100644
+--- a/tests/init.go
++++ b/tests/init.go
+@@ -836,6 +836,105 @@ var Forks = map[string]*params.ChainConfig{
+ 			BPO2:   params.DefaultBPO2BlobConfig,
+ 		},
+ 	},
++	"BenchFork2": {
++		ChainID:                 big.NewInt(1),
++		HomesteadBlock:          big.NewInt(0),
++		EIP150Block:             big.NewInt(0),
++		EIP155Block:             big.NewInt(0),
++		EIP158Block:             big.NewInt(0),
++		ByzantiumBlock:          big.NewInt(0),
++		ConstantinopleBlock:     big.NewInt(0),
++		PetersburgBlock:         big.NewInt(0),
++		IstanbulBlock:           big.NewInt(0),
++		MuirGlacierBlock:        big.NewInt(0),
++		BerlinBlock:             big.NewInt(0),
++		LondonBlock:             big.NewInt(0),
++		ArrowGlacierBlock:       big.NewInt(0),
++		MergeNetsplitBlock:      big.NewInt(0),
++		TerminalTotalDifficulty: big.NewInt(0),
++		ShanghaiTime:            u64(0),
++		CancunTime:              u64(0),
++		PragueTime:              u64(0),
++		OsakaTime:               u64(0),
++		BPO1Time:                u64(0),
++		BPO2Time:                u64(0),
++		AmsterdamTime:           u64(0),
++		BenchForkTime:          u64(0),
++		BenchFork2Time:         u64(0),
++		DepositContractAddress:  params.MainnetChainConfig.DepositContractAddress,
++		BlobScheduleConfig: &params.BlobScheduleConfig{
++			Cancun: params.DefaultCancunBlobConfig,
++			Prague: params.DefaultPragueBlobConfig,
++			BPO1:   params.DefaultBPO1BlobConfig,
++			BPO2:   params.DefaultBPO2BlobConfig,
++		},
++	},
++	"BenchForkToBenchFork2AtTime15k": {
++		ChainID:                 big.NewInt(1),
++		HomesteadBlock:          big.NewInt(0),
++		EIP150Block:             big.NewInt(0),
++		EIP155Block:             big.NewInt(0),
++		EIP158Block:             big.NewInt(0),
++		ByzantiumBlock:          big.NewInt(0),
++		ConstantinopleBlock:     big.NewInt(0),
++		PetersburgBlock:         big.NewInt(0),
++		IstanbulBlock:           big.NewInt(0),
++		MuirGlacierBlock:        big.NewInt(0),
++		BerlinBlock:             big.NewInt(0),
++		LondonBlock:             big.NewInt(0),
++		ArrowGlacierBlock:       big.NewInt(0),
++		MergeNetsplitBlock:      big.NewInt(0),
++		TerminalTotalDifficulty: big.NewInt(0),
++		ShanghaiTime:            u64(0),
++		CancunTime:              u64(0),
++		PragueTime:              u64(0),
++		OsakaTime:               u64(0),
++		BPO1Time:                u64(0),
++		BPO2Time:                u64(0),
++		AmsterdamTime:           u64(0),
++		BenchForkTime:          u64(0),
++		BenchFork2Time:         u64(15_000),
++		DepositContractAddress:  params.MainnetChainConfig.DepositContractAddress,
++		BlobScheduleConfig: &params.BlobScheduleConfig{
++			Cancun: params.DefaultCancunBlobConfig,
++			Prague: params.DefaultPragueBlobConfig,
++			BPO1:   params.DefaultBPO1BlobConfig,
++			BPO2:   params.DefaultBPO2BlobConfig,
++		},
++	},
++	"AmsterdamToBenchForkAtTime15kToBenchFork2AtTime16k": {
++		ChainID:                 big.NewInt(1),
++		HomesteadBlock:          big.NewInt(0),
++		EIP150Block:             big.NewInt(0),
++		EIP155Block:             big.NewInt(0),
++		EIP158Block:             big.NewInt(0),
++		ByzantiumBlock:          big.NewInt(0),
++		ConstantinopleBlock:     big.NewInt(0),
++		PetersburgBlock:         big.NewInt(0),
++		IstanbulBlock:           big.NewInt(0),
++		MuirGlacierBlock:        big.NewInt(0),
++		BerlinBlock:             big.NewInt(0),
++		LondonBlock:             big.NewInt(0),
++		ArrowGlacierBlock:       big.NewInt(0),
++		MergeNetsplitBlock:      big.NewInt(0),
++		TerminalTotalDifficulty: big.NewInt(0),
++		ShanghaiTime:            u64(0),
++		CancunTime:              u64(0),
++		PragueTime:              u64(0),
++		OsakaTime:               u64(0),
++		BPO1Time:                u64(0),
++		BPO2Time:                u64(0),
++		AmsterdamTime:           u64(0),
++		BenchForkTime:          u64(15_000),
++		BenchFork2Time:         u64(16_000),
++		DepositContractAddress:  params.MainnetChainConfig.DepositContractAddress,
++		BlobScheduleConfig: &params.BlobScheduleConfig{
++			Cancun: params.DefaultCancunBlobConfig,
++			Prague: params.DefaultPragueBlobConfig,
++			BPO1:   params.DefaultBPO1BlobConfig,
++			BPO2:   params.DefaultBPO2BlobConfig,
++		},
++	},
+ 	"Verkle": {
+ 		ChainID:                 big.NewInt(1),
+ 		HomesteadBlock:          big.NewInt(0),

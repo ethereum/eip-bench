@@ -1,0 +1,15 @@
+# The candidate geth image (eip_bench.pair.build.ensure_image("geth", tree): Hive, full node, devnet), BuildKit with Go
+# module/build caches kept across builds. Output image only carries /geth. Tagged eipbench/cand-geth:<content hash>.
+# Base images pinned by digest (Go 1.25.14 on Alpine 3.24.1; Alpine 3.24.3): the scored binary must not change between runs.
+FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 AS builder
+RUN apk add --update bash curl jq git make gcc libc-dev linux-headers
+WORKDIR /src
+COPY . .
+# Download and build in one step. A cached download step says nothing about the module cache the build step mounts:
+# BuildKit can start a new instance of a shared cache mount, and a download step replayed from the layer cache never
+# fills it (studio2, 2026-12-15: every build after the fork failed at "module lookup disabled by GOPROXY=off").
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && GOPROXY=off go build -buildvcs=false -o /geth ./cmd/geth
+
+FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+COPY --from=builder /geth /geth

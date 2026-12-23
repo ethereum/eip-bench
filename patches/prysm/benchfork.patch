@@ -1,0 +1,1148 @@
+BenchFork CL fork for Prysm (fork after Gloas): apply to OffchainLabs/prysm 4ccffee97f3c5938c70b2cba64629484d09fc094.
+
+diff --git a/Makefile b/Makefile
+index 0e06edb217d5047437309ed14cf60742347dca0e..ebb0ae69e6c362e0a3d4432f951ba17adc4a62e4 100644
+--- a/Makefile
++++ b/Makefile
+@@ -84,7 +84,7 @@ clean:
+ VET         := $(CURDIR)/.cache/prysm-vet
+ VET_DEVELOP := ./beacon-chain/blockchain ./config/params
+ VET_MINIMAL := ./beacon-chain/rpc/prysm/v1alpha1/beacon ./beacon-chain/rpc/prysm/v1alpha1/validator \
+-	./config/fieldparams ./testing/endtoend ./testing/spectest/minimal ./testing/spectest/minimal/gloas ./testing/spectest/minimal/heze
++	./config/fieldparams ./testing/endtoend ./testing/spectest/minimal ./testing/spectest/minimal/gloas ./testing/spectest/minimal/heze ./testing/spectest/minimal/benchfork
+ 
+ # The lint passes: default tags, develop, minimal.
+ LINT_MAINNET = $(GO) vet -vettool=$(VET) ./...
+diff --git a/beacon-chain/core/benchfork/upgrade.go b/beacon-chain/core/benchfork/upgrade.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d3aa3db5ea2a61d63ea4728a878374b0b8560271
+--- /dev/null
++++ b/beacon-chain/core/benchfork/upgrade.go
+@@ -0,0 +1,43 @@
++// Package benchfork implements the state upgrade into BenchFork, a benchmark-only fork scheduled after Gloas.
++//
++// BenchFork is schema-compatible with Gloas: it reuses every Gloas SSZ type (BeaconState, BeaconBlock, ...), so the
++// upgrade only replaces state.fork. See docs/benchfork.md for how a state or block is recognised as BenchFork.
++package benchfork
++
++import (
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/time"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
++	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/pkg/errors"
++)
++
++// UpgradeToBenchFork upgrades a Gloas state to a BenchFork state. The state keeps its Gloas type (version.Gloas);
++// only fork.previous_version, fork.current_version and fork.epoch change.
++//
++// Spec definition (specs/benchfork/fork.md):
++//
++//	def upgrade_to_benchfork(pre: gloas.BeaconState) -> BeaconState:
++//	    epoch = gloas.get_current_epoch(pre)
++//	    post = pre.copy()
++//	    post.fork = Fork(
++//	        previous_version=pre.fork.current_version,
++//	        current_version=BENCHFORK_FORK_VERSION,
++//	        epoch=epoch,
++//	    )
++//	    return post
++func UpgradeToBenchFork(beaconState state.BeaconState) (state.BeaconState, error) {
++	if beaconState.Version() != version.Gloas {
++		return nil, errors.Errorf("cannot upgrade a %s state to BenchFork, expected gloas", version.String(beaconState.Version()))
++	}
++	post := beaconState.Copy()
++	if err := post.SetFork(&ethpb.Fork{
++		PreviousVersion: beaconState.Fork().CurrentVersion,
++		CurrentVersion:  params.BeaconConfig().BenchForkVersion,
++		Epoch:           time.CurrentEpoch(beaconState),
++	}); err != nil {
++		return nil, errors.Wrap(err, "could not set fork")
++	}
++	return post, nil
++}
+diff --git a/beacon-chain/core/benchfork/upgrade_test.go b/beacon-chain/core/benchfork/upgrade_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..bd24caf45e656b48125f1042e5ed56b3cc4f9b11
+--- /dev/null
++++ b/beacon-chain/core/benchfork/upgrade_test.go
+@@ -0,0 +1,55 @@
++package benchfork_test
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/benchfork"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/time"
++	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/config/params"
++	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/require"
++	"github.com/OffchainLabs/prysm/v7/testing/util"
++)
++
++func TestUpgradeToBenchFork(t *testing.T) {
++	pre, err := util.NewBeaconStateGloas(func(s *ethpb.BeaconStateGloas) error {
++		s.Slot = 64
++		s.Fork.CurrentVersion = params.BeaconConfig().GloasForkVersion
++		s.LatestBlockHash[0] = 0xbb
++		return nil
++	})
++	require.NoError(t, err)
++	preRoot, err := pre.HashTreeRoot(t.Context())
++	require.NoError(t, err)
++
++	post, err := benchfork.UpgradeToBenchFork(pre)
++	require.NoError(t, err)
++
++	// The type is unchanged: BenchFork states are Gloas states with a new fork.
++	require.Equal(t, version.Gloas, post.Version())
++	require.DeepEqual(t, &ethpb.Fork{
++		PreviousVersion: params.BeaconConfig().GloasForkVersion,
++		CurrentVersion:  params.BeaconConfig().BenchForkVersion,
++		Epoch:           time.CurrentEpoch(pre),
++	}, post.Fork())
++
++	// Only the fork changed, and the input state was not mutated.
++	preAfter, err := pre.HashTreeRoot(t.Context())
++	require.NoError(t, err)
++	require.Equal(t, preRoot, preAfter)
++	preC, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](pre.ToContainer())
++	require.NoError(t, err)
++	postC, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](post.ToContainer())
++	require.NoError(t, err)
++	postC.Fork = preC.Fork
++	require.DeepSSZEqual(t, preC, postC)
++}
++
++func TestUpgradeToBenchFork_RejectsOtherVersions(t *testing.T) {
++	pre, err := util.NewBeaconStateFulu()
++	require.NoError(t, err)
++	_, err = benchfork.UpgradeToBenchFork(pre)
++	require.ErrorContains(t, "expected gloas", err)
++}
+diff --git a/beacon-chain/core/transition/transition.go b/beacon-chain/core/transition/transition.go
+index 7a2be54a082b1fd4c11aaf41d07d16547407336b..7f6395f6deccc4cd9bc11b77cecac9a6ba9d6dc6 100644
+--- a/beacon-chain/core/transition/transition.go
++++ b/beacon-chain/core/transition/transition.go
+@@ -17,6 +17,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/epoch/precompute"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/execution"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/fulu"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/benchfork"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/gloas"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/heze"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/time"
+@@ -445,6 +446,16 @@ func UpgradeState(ctx context.Context, state state.BeaconState) (state.BeaconSta
+ 		upgraded = true
+ 	}
+ 
++	// BenchFork is schema-compatible with Gloas: the state keeps its Gloas type and only state.fork changes.
++	if time.CanUpgradeTo(slot, cfg.BenchForkEpoch) {
++		state, err = benchfork.UpgradeToBenchFork(state)
++		if err != nil {
++			tracing.AnnotateError(span, err)
++			return nil, fmt.Errorf("upgrade state to BenchFork: %w", err)
++		}
++		upgraded = true
++	}
++
+ 	if upgraded {
+ 		log.WithField("version", version.String(state.Version())).Info("Upgraded state to")
+ 	}
+diff --git a/beacon-chain/p2p/types/object_mapping.go b/beacon-chain/p2p/types/object_mapping.go
+index 07e57b4676ea3024188cca886a5a726730b5115c..8dc60721d12e53ebba78eeca2332a59abac98ad5 100644
+--- a/beacon-chain/p2p/types/object_mapping.go
++++ b/beacon-chain/p2p/types/object_mapping.go
+@@ -93,6 +93,12 @@ func InitializeDataMaps() {
+ 				&ethpb.SignedBeaconBlockGloas{Block: &ethpb.BeaconBlockGloas{Body: &ethpb.BeaconBlockBodyGloas{}}},
+ 			)
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (interfaces.ReadOnlySignedBeaconBlock, error) {
++			return blocks.NewSignedBeaconBlock(
++				&ethpb.SignedBeaconBlockGloas{Block: &ethpb.BeaconBlockGloas{Body: &ethpb.BeaconBlockBodyGloas{}}},
++			)
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.ReadOnlySignedBeaconBlock, error) {
+ 			return blocks.NewSignedBeaconBlock(
+ 				&ethpb.SignedBeaconBlockHeze{Block: &ethpb.BeaconBlockHeze{Body: &ethpb.BeaconBlockBodyHeze{}}},
+@@ -126,6 +132,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (metadata.Metadata, error) {
+ 			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (metadata.Metadata, error) {
++			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (metadata.Metadata, error) {
+ 			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
+ 		},
+@@ -157,6 +167,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (ethpb.Att, error) {
+ 			return &ethpb.SingleAttestation{}, nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.Att, error) {
++			return &ethpb.SingleAttestation{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.Att, error) {
+ 			return &ethpb.SingleAttestation{}, nil
+ 		},
+@@ -188,6 +202,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (ethpb.SignedAggregateAttAndProof, error) {
+ 			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.SignedAggregateAttAndProof, error) {
++			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.SignedAggregateAttAndProof, error) {
+ 			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
+ 		},
+@@ -219,6 +237,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (ethpb.AttSlashing, error) {
+ 			return &ethpb.AttesterSlashingElectra{}, nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.AttSlashing, error) {
++			return &ethpb.AttesterSlashingElectra{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.AttSlashing, error) {
+ 			return &ethpb.AttesterSlashingElectra{}, nil
+ 		},
+@@ -247,6 +269,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (interfaces.LightClientOptimisticUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (interfaces.LightClientOptimisticUpdate, error) {
++			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.LightClientOptimisticUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
+ 		},
+@@ -275,6 +301,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (interfaces.LightClientFinalityUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (interfaces.LightClientFinalityUpdate, error) {
++			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.LightClientFinalityUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
+ 		},
+@@ -287,6 +317,10 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().GloasForkVersion): func() (ssz.Unmarshaler, error) {
+ 			return &ethpb.DataColumnSidecarGloas{}, nil
+ 		},
++		// BenchFork is schema-compatible with Gloas: same types.
++		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ssz.Unmarshaler, error) {
++			return &ethpb.DataColumnSidecarGloas{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ssz.Unmarshaler, error) {
+ 			return &ethpb.DataColumnSidecarGloas{}, nil
+ 		},
+diff --git a/beacon-chain/rpc/eth/config/handlers_test.go b/beacon-chain/rpc/eth/config/handlers_test.go
+index d17f1c6939865286c9fac51b99ca70c4f471087e..be377192ec02d11a22f3a93f9e372ba958bcbf9d 100644
+--- a/beacon-chain/rpc/eth/config/handlers_test.go
++++ b/beacon-chain/rpc/eth/config/handlers_test.go
+@@ -89,6 +89,8 @@ func TestGetSpec(t *testing.T) {
+ 	config.GloasForkEpoch = 110
+ 	config.HezeForkVersion = []byte("HezeForkVersion")
+ 	config.HezeForkEpoch = 133
++	config.BenchForkVersion = []byte("BenchForkVersion")
++	config.BenchForkEpoch = 134
+ 	config.MinBuilderWithdrawabilityDelay = 111
+ 	config.MaxBuildersPerWithdrawalsSweep = 112
+ 	config.MaxBuilderDepositRequestsPerPayload = 113
+@@ -248,7 +250,7 @@ func TestGetSpec(t *testing.T) {
+ 	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), &resp))
+ 	data, ok := resp.Data.(map[string]any)
+ 	require.Equal(t, true, ok)
+-	assert.Equal(t, 226, len(data))
++	assert.Equal(t, 228, len(data))
+ 	for k, v := range data {
+ 		t.Run(k, func(t *testing.T) {
+ 			switch k {
+@@ -336,6 +338,10 @@ func TestGetSpec(t *testing.T) {
+ 				assert.Equal(t, "0x"+hex.EncodeToString([]byte("HezeForkVersion")), v)
+ 			case "HEZE_FORK_EPOCH":
+ 				assert.Equal(t, "133", v)
++			case "BENCHFORK_FORK_VERSION":
++				assert.Equal(t, "0x"+hex.EncodeToString([]byte("BenchForkVersion")), v)
++			case "BENCHFORK_FORK_EPOCH":
++				assert.Equal(t, "134", v)
+ 			case "INCLUSION_LIST_DUE_BPS":
+ 				assert.Equal(t, "110", v)
+ 			case "MAX_REQUEST_INCLUSION_LIST":
+@@ -780,6 +786,41 @@ func TestForkSchedule_Ok(t *testing.T) {
+ 	})
+ }
+ 
++func TestForkSchedule_BenchFork(t *testing.T) {
++	params.SetupTestConfigCleanup(t)
++	config := params.BeaconConfig().Copy()
++	config.AltairForkEpoch, config.BellatrixForkEpoch, config.CapellaForkEpoch = 0, 0, 0
++	config.DenebForkEpoch, config.ElectraForkEpoch = 0, 0
++	config.FuluForkEpoch = 3
++	config.GloasForkEpoch = 4
++	config.BenchForkEpoch = 6
++	config.BlobSchedule = []params.BlobScheduleEntry{{Epoch: 3, MaxBlobsPerBlock: 9}}
++	config.InitializeForkSchedule()
++	params.OverrideBeaconConfig(config)
++
++	writer := httptest.NewRecorder()
++	writer.Body = &bytes.Buffer{}
++	GetForkSchedule(writer, httptest.NewRequest(http.MethodGet, "http://example.com/eth/v1/config/fork_schedule", nil))
++	require.Equal(t, http.StatusOK, writer.Code)
++	resp := &structs.GetForkScheduleResponse{}
++	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), resp))
++	last := resp.Data[len(resp.Data)-1]
++	assert.Equal(t, hexutil.Encode(config.GloasForkVersion), last.PreviousVersion)
++	assert.Equal(t, hexutil.Encode(config.BenchForkVersion), last.CurrentVersion)
++	assert.Equal(t, "6", last.Epoch)
++
++	writer = httptest.NewRecorder()
++	writer.Body = &bytes.Buffer{}
++	GetSpec(writer, httptest.NewRequest(http.MethodGet, "http://example.com/eth/v1/config/spec", nil))
++	require.Equal(t, http.StatusOK, writer.Code)
++	spec := &structs.GetSpecResponse{}
++	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), spec))
++	data, ok := spec.Data.(map[string]any)
++	require.Equal(t, true, ok)
++	assert.Equal(t, hexutil.Encode(config.BenchForkVersion), data["BENCHFORK_FORK_VERSION"])
++	assert.Equal(t, "6", data["BENCHFORK_FORK_EPOCH"])
++}
++
+ func TestGetSpec_BlobSchedule(t *testing.T) {
+ 	params.SetupTestConfigCleanup(t)
+ 	config := params.BeaconConfig().Copy()
+diff --git a/config/params/config.go b/config/params/config.go
+index 98511bcd934e25d218670e2ab5071455901ba96e..adc7055ed6e4ea2a8d48c66a55d6b45797e8dc20 100644
+--- a/config/params/config.go
++++ b/config/params/config.go
+@@ -217,6 +217,9 @@ type BeaconChainConfig struct {
+ 	GloasForkEpoch       primitives.Epoch `yaml:"GLOAS_FORK_EPOCH" spec:"true"`       // GloasForkEpoch is used to represent the assigned fork epoch for gloas.
+ 	HezeForkVersion      []byte           `yaml:"HEZE_FORK_VERSION" spec:"true"`      // HezeForkVersion is used to represent the fork version for heze.
+ 	HezeForkEpoch        primitives.Epoch `yaml:"HEZE_FORK_EPOCH" spec:"true"`        // HezeForkEpoch is used to represent the assigned fork epoch for heze.
++	// BenchForkVersion/Epoch: benchmark-only fork after Gloas, schema-compatible with Gloas (see docs/benchfork.md).
++	BenchForkVersion []byte           `yaml:"BENCHFORK_FORK_VERSION" spec:"true"` // BenchForkVersion is used to represent the fork version for benchfork.
++	BenchForkEpoch   primitives.Epoch `yaml:"BENCHFORK_FORK_EPOCH" spec:"true"`   // BenchForkEpoch is used to represent the assigned fork epoch for benchfork.
+ 
+ 	ForkVersionSchedule map[[fieldparams.VersionLength]byte]primitives.Epoch // Schedule of fork epochs by version.
+ 	ForkVersionNames    map[[fieldparams.VersionLength]byte]string           // Human-readable names of fork versions.
+@@ -580,7 +583,7 @@ func (ns *NetworkSchedule) merge(other *NetworkSchedule) *NetworkSchedule {
+ 	merged := make([]NetworkScheduleEntry, 0, len(ns.entries)+len(other.entries))
+ 	merged = append(merged, ns.entries...)
+ 	merged = append(merged, other.entries...)
+-	sort.Slice(merged, func(i, j int) bool {
++	sort.SliceStable(merged, func(i, j int) bool {
+ 		if merged[i].Epoch == merged[j].Epoch {
+ 			// This can happen for 2 reasons:
+ 			// 1) both entries are forks in a test setup (eg starting genesis at a later fork)
+@@ -696,6 +699,9 @@ func initForkSchedule(b *BeaconChainConfig) *NetworkSchedule {
+ 		{Epoch: b.FuluForkEpoch, isFork: true, ForkVersion: to4(b.FuluForkVersion), VersionEnum: version.Fulu},
+ 		{Epoch: b.GloasForkEpoch, isFork: true, ForkVersion: to4(b.GloasForkVersion), VersionEnum: version.Gloas},
+ 		{Epoch: b.HezeForkEpoch, isFork: true, ForkVersion: to4(b.HezeForkVersion), VersionEnum: version.Heze},
++		// BenchFork keeps the Gloas types, so its schedule entry carries version.Gloas. It is listed last: when it shares an
++		// epoch with Gloas (tests that start at genesis) the stable merge sort keeps it after Gloas, so it wins the lookup.
++		{Epoch: b.BenchForkEpoch, isFork: true, ForkVersion: to4(b.BenchForkVersion), VersionEnum: version.Gloas},
+ 	})
+ }
+ 
+@@ -722,6 +728,7 @@ func configForkSchedule(b *BeaconChainConfig) map[[fieldparams.VersionLength]byt
+ 	fvs[bytesutil.ToBytes4(b.FuluForkVersion)] = b.FuluForkEpoch
+ 	fvs[bytesutil.ToBytes4(b.GloasForkVersion)] = b.GloasForkEpoch
+ 	fvs[bytesutil.ToBytes4(b.HezeForkVersion)] = b.HezeForkEpoch
++	fvs[bytesutil.ToBytes4(b.BenchForkVersion)] = b.BenchForkEpoch
+ 	return fvs
+ }
+ 
+@@ -747,6 +754,8 @@ func ConfigForkVersions(b *BeaconChainConfig) map[[fieldparams.VersionLength]byt
+ 		bytesutil.ToBytes4(b.FuluForkVersion):      version.Fulu,
+ 		bytesutil.ToBytes4(b.GloasForkVersion):     version.Gloas,
+ 		bytesutil.ToBytes4(b.HezeForkVersion):      version.Heze,
++		// BenchFork is schema-compatible with Gloas: same SSZ types, same version.Gloas.
++		bytesutil.ToBytes4(b.BenchForkVersion): version.Gloas,
+ 	}
+ }
+ 
+@@ -830,6 +839,18 @@ func GloasEnabled() bool {
+ 	return BeaconConfig().GloasForkEpoch < math.MaxUint64
+ }
+ 
++// BenchForkEnabled centralizes the check to determine if code paths that are specific to BenchFork should be allowed to
++// execute. BenchFork is a benchmark-only, schema-compatible successor of Gloas: it has no version.* constant, states and
++// blocks keep their Gloas types, so code gates on the epoch (BenchForkActive) rather than on a state/block version.
++func BenchForkEnabled() bool {
++	return BeaconConfig().BenchForkEpoch < math.MaxUint64
++}
++
++// BenchForkActive reports whether BenchFork rules apply at the given epoch. Use slots.ToEpoch(slot) to gate on a slot.
++func BenchForkActive(epoch primitives.Epoch) bool {
++	return epoch >= BeaconConfig().BenchForkEpoch
++}
++
+ // WithinDAPeriod checks if the block epoch is within the data availability retention period.
+ func WithinDAPeriod(block, current primitives.Epoch) bool {
+ 	if block >= BeaconConfig().FuluForkEpoch {
+diff --git a/config/params/fork_test.go b/config/params/fork_test.go
+index 9db11d410e3a4d2c13ee8e793680e4a3682ee30c..347c2cea22e951ce061dead78cf5aaf3b419a460 100644
+--- a/config/params/fork_test.go
++++ b/config/params/fork_test.go
+@@ -7,6 +7,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ )
+ 
+@@ -178,3 +179,41 @@ func TestForkFromConfig_UsesPassedConfig(t *testing.T) {
+ 		t.Errorf("ForkFromConfig() got = %v, want %v", fork, want)
+ 	}
+ }
++
++func TestBenchFork(t *testing.T) {
++	params.SetupTestConfigCleanup(t)
++	cfg := params.BeaconConfig().Copy()
++	cfg.GloasForkEpoch = 4
++	cfg.BenchForkEpoch = 6
++	cfg.InitializeForkSchedule()
++	params.OverrideBeaconConfig(cfg)
++
++	require.Equal(t, true, params.BenchForkEnabled())
++	require.Equal(t, false, params.BenchForkActive(5))
++	require.Equal(t, true, params.BenchForkActive(6))
++
++	pre, err := params.Fork(5)
++	require.NoError(t, err)
++	require.DeepEqual(t, cfg.GloasForkVersion, pre.CurrentVersion)
++	post, err := params.Fork(6)
++	require.NoError(t, err)
++	require.DeepEqual(t, &ethpb.Fork{Epoch: 6, CurrentVersion: cfg.BenchForkVersion, PreviousVersion: cfg.GloasForkVersion}, post)
++
++	// A fork changes the digest.
++	require.NotEqual(t, params.ForkDigest(5), params.ForkDigest(6))
++	digestVersion, epoch, err := params.ForkDataFromDigest(params.ForkDigest(6))
++	require.NoError(t, err)
++	require.DeepEqual(t, [4]byte(cfg.BenchForkVersion), digestVersion)
++	require.Equal(t, primitives.Epoch(6), epoch)
++	nextVersion, nextEpoch := params.NextForkData(5)
++	require.DeepEqual(t, [4]byte(cfg.BenchForkVersion), nextVersion)
++	require.Equal(t, primitives.Epoch(6), nextEpoch)
++
++	// Schema-compatible with Gloas: the version maps to the Gloas types.
++	require.Equal(t, version.Gloas, params.ConfigForkVersions(cfg)[[4]byte(cfg.BenchForkVersion)])
++}
++
++func TestBenchFork_UnscheduledByDefault(t *testing.T) {
++	require.Equal(t, false, params.BenchForkEnabled())
++	require.Equal(t, 4, len(params.BeaconConfig().BenchForkVersion))
++}
+diff --git a/config/params/loader.go b/config/params/loader.go
+index 989f6b8b7c52bf1c0e5a001f786f0331e9761c82..4d48ff2bdf262f31dc7edf0f4d358e5675400e09 100644
+--- a/config/params/loader.go
++++ b/config/params/loader.go
+@@ -275,6 +275,8 @@ func ConfigToYaml(cfg *BeaconChainConfig) []byte {
+ 		fmt.Sprintf("GLOAS_FORK_EPOCH: %d", cfg.GloasForkEpoch),
+ 		fmt.Sprintf("HEZE_FORK_VERSION: %#x", cfg.HezeForkVersion),
+ 		fmt.Sprintf("HEZE_FORK_EPOCH: %d", cfg.HezeForkEpoch),
++		fmt.Sprintf("BENCHFORK_FORK_VERSION: %#x", cfg.BenchForkVersion),
++		fmt.Sprintf("BENCHFORK_FORK_EPOCH: %d", cfg.BenchForkEpoch),
+ 		fmt.Sprintf("EPOCHS_PER_SUBNET_SUBSCRIPTION: %d", cfg.EpochsPerSubnetSubscription),
+ 		fmt.Sprintf("ATTESTATION_SUBNET_EXTRA_BITS: %d", cfg.AttestationSubnetExtraBits),
+ 		fmt.Sprintf("ATTESTATION_SUBNET_PREFIX_BITS: %d", cfg.AttestationSubnetPrefixBits),
+diff --git a/config/params/mainnet_config.go b/config/params/mainnet_config.go
+index 3eee15be57a02e02207ec44b1cd5ee0783e72a07..03e11c9d2e34c43d273b7c7950a80513f83627c4 100644
+--- a/config/params/mainnet_config.go
++++ b/config/params/mainnet_config.go
+@@ -35,7 +35,8 @@ const (
+ 	// Gloas Fork Epoch for mainnet config
+ 	mainnetGloasForkEpoch = math.MaxUint64
+ 	// Heze Fork Epoch for mainnet config
+-	mainnetHezeForkEpoch = math.MaxUint64
++	mainnetHezeForkEpoch   = math.MaxUint64
++	mainnetBenchForkEpoch = math.MaxUint64
+ )
+ 
+ var mainnetNetworkConfig = &NetworkConfig{
+@@ -259,6 +260,8 @@ var mainnetBeaconConfig = &BeaconChainConfig{
+ 	GloasForkEpoch:       mainnetGloasForkEpoch,
+ 	HezeForkVersion:      []byte{8, 0, 0, 0},
+ 	HezeForkEpoch:        mainnetHezeForkEpoch,
++	BenchForkVersion:    []byte{9, 0, 0, 0},
++	BenchForkEpoch:      mainnetBenchForkEpoch,
+ 
+ 	// New values introduced in Altair hard fork 1.
+ 	// Participation flag indices.
+@@ -444,6 +447,7 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.FuluForkVersion = make([]byte, fieldparams.VersionLength)
+ 	c.GloasForkVersion = make([]byte, fieldparams.VersionLength)
+ 	c.HezeForkVersion = make([]byte, fieldparams.VersionLength)
++	c.BenchForkVersion = make([]byte, fieldparams.VersionLength)
+ 
+ 	c.GenesisForkVersion[fieldparams.VersionLength-1] = b
+ 	c.AltairForkVersion[fieldparams.VersionLength-1] = b
+@@ -454,6 +458,7 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.FuluForkVersion[fieldparams.VersionLength-1] = b
+ 	c.GloasForkVersion[fieldparams.VersionLength-1] = b
+ 	c.HezeForkVersion[fieldparams.VersionLength-1] = b
++	c.BenchForkVersion[fieldparams.VersionLength-1] = b
+ 
+ 	c.GenesisForkVersion[0] = 0
+ 	c.AltairForkVersion[0] = 1
+@@ -464,4 +469,5 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.FuluForkVersion[0] = 6
+ 	c.GloasForkVersion[0] = 7
+ 	c.HezeForkVersion[0] = 8
++	c.BenchForkVersion[0] = 9
+ }
+diff --git a/config/params/minimal_config.go b/config/params/minimal_config.go
+index 1224749f23f141dde943dae71be7a08f6f76f739..e1bb0f19c1ce05822059e87110d53309518440cf 100644
+--- a/config/params/minimal_config.go
++++ b/config/params/minimal_config.go
+@@ -112,6 +112,8 @@ func MinimalSpecConfig() *BeaconChainConfig {
+ 	minimalConfig.GloasForkEpoch = minimalConfig.FarFutureEpoch
+ 	minimalConfig.HezeForkVersion = []byte{8, 0, 0, 1}
+ 	minimalConfig.HezeForkEpoch = minimalConfig.FarFutureEpoch
++	minimalConfig.BenchForkVersion = []byte{9, 0, 0, 1}
++	minimalConfig.BenchForkEpoch = minimalConfig.FarFutureEpoch
+ 
+ 	minimalConfig.SyncCommitteeSize = 32
+ 	minimalConfig.InactivityScoreBias = 4
+diff --git a/config/params/testdata/e2e_config.yaml b/config/params/testdata/e2e_config.yaml
+index d8b9773d5bad1a644442db0c0f0aa3741a7dc3b8..410ef7eef5306f4e62adde2a6724cd81d94f4a39 100644
+--- a/config/params/testdata/e2e_config.yaml
++++ b/config/params/testdata/e2e_config.yaml
+@@ -54,6 +54,8 @@ FULU_FORK_EPOCH: 16
+ GLOAS_FORK_VERSION: 0x070000fd
+ # Heze
+ HEZE_FORK_VERSION: 0x080000fd
++# BenchFork (benchmark-only)
++BENCHFORK_FORK_VERSION: 0x090000fd
+ 
+ 
+ # Time parameters
+diff --git a/config/params/testnet_e2e_config.go b/config/params/testnet_e2e_config.go
+index 415cc9c769ff281443423a87297e6221645b7ac9..41cc04e160b273afadfa7759591229b2c863ab8a 100644
+--- a/config/params/testnet_e2e_config.go
++++ b/config/params/testnet_e2e_config.go
+@@ -72,6 +72,7 @@ func E2EMainnetTestConfig() *BeaconChainConfig {
+ 	e2eConfig.FuluForkVersion = []byte{6, 0, 0, 254}
+ 	e2eConfig.GloasForkVersion = []byte{7, 0, 0, 254}
+ 	e2eConfig.HezeForkVersion = []byte{8, 0, 0, 254}
++	e2eConfig.BenchForkVersion = []byte{9, 0, 0, 254}
+ 
+ 	// Deneb changes.
+ 	e2eConfig.MinPerEpochChurnLimit = 2
+diff --git a/config/params/testnet_holesky_config.go b/config/params/testnet_holesky_config.go
+index 27a2648101922ab2f716528f5f6ab89731365897..586206bb6886d67004950a997293cba76639cc90 100644
+--- a/config/params/testnet_holesky_config.go
++++ b/config/params/testnet_holesky_config.go
+@@ -43,6 +43,7 @@ func HoleskyConfig() *BeaconChainConfig {
+ 	cfg.FuluForkVersion = []byte{0x07, 0x1, 0x70, 0x0}
+ 	cfg.GloasForkVersion = []byte{0x08, 0x1, 0x70, 0x0}
+ 	cfg.HezeForkVersion = []byte{0x09, 0x1, 0x70, 0x0}
++	cfg.BenchForkVersion = []byte{0x0a, 0x1, 0x70, 0x0} // benchmark-only fork, unscheduled
+ 	cfg.TerminalTotalDifficulty = "0"
+ 	cfg.DepositContractAddress = "0x4242424242424242424242424242424242424242"
+ 	cfg.EjectionBalance = 28000000000
+diff --git a/config/params/testnet_hoodi_config.go b/config/params/testnet_hoodi_config.go
+index 1b7cd50bfcea9263ec22a15b7131eb81f2137c5c..472a57e7b28de710eb784ce1e4ab545b39c47606 100644
+--- a/config/params/testnet_hoodi_config.go
++++ b/config/params/testnet_hoodi_config.go
+@@ -48,6 +48,7 @@ func HoodiConfig() *BeaconChainConfig {
+ 	cfg.FuluForkVersion = []byte{0x70, 0x00, 0x09, 0x10}
+ 	cfg.GloasForkVersion = []byte{0x80, 0x00, 0x09, 0x10}
+ 	cfg.HezeForkVersion = []byte{0x90, 0x00, 0x09, 0x10}
++	cfg.BenchForkVersion = []byte{0xa0, 0x00, 0x09, 0x10} // benchmark-only fork, unscheduled
+ 	cfg.TerminalTotalDifficulty = "0"
+ 	cfg.DepositContractAddress = "0x00000000219ab540356cBB839Cbe05303d7705Fa"
+ 	cfg.BlobSchedule = []BlobScheduleEntry{
+diff --git a/config/params/testnet_sepolia_config.go b/config/params/testnet_sepolia_config.go
+index 3be1da569c46db82c6d1589e8f4d6e35388b97f9..defc070763494f38a1d9ee2c3dd1264272f751b0 100644
+--- a/config/params/testnet_sepolia_config.go
++++ b/config/params/testnet_sepolia_config.go
+@@ -49,6 +49,7 @@ func SepoliaConfig() *BeaconChainConfig {
+ 	cfg.GloasForkEpoch = 353024 // 2026-10-06 13:53:36 UTC
+ 	cfg.GloasForkVersion = []byte{0x90, 0x00, 0x00, 0x76}
+ 	cfg.HezeForkVersion = []byte{0x90, 0x00, 0x00, 0x77}
++	cfg.BenchForkVersion = []byte{0x90, 0x00, 0x00, 0x78} // benchmark-only fork, unscheduled
+ 	cfg.TerminalTotalDifficulty = "17000000000000000"
+ 	cfg.DepositContractAddress = "0x7f02C3E3c98b133055B8B348B2Ac625669Ed295D"
+ 	cfg.DefaultBuilderGasLimit = uint64(60000000)
+diff --git a/docs/benchfork.md b/docs/benchfork.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..e773684ce890f1682ed0d6ed98511e7d80e39290
+--- /dev/null
++++ b/docs/benchfork.md
+@@ -0,0 +1,37 @@
++# BenchFork (benchmark-only fork)
++
++BenchFork is the consensus-layer half of the eip-bench `BenchFork`. It is scheduled after Gloas and is **schema
++compatible** with it: there is no new state/block/body type and no `runtime/version` constant. It differs from Gloas in
++exactly three observable ways: the fork version, the fork digest (and so gossip topics, ENR `eth2` field, Req/Resp
++context bytes) and `state.fork` after the upgrade. Spec: `specs/benchfork` in the eip-bench consensus-specs fork.
++
++## Config
++`BENCHFORK_FORK_VERSION`, `BENCHFORK_FORK_EPOCH` (`BenchForkVersion`, `BenchForkEpoch`). Mainnet preset `0x09000000`,
++minimal `0x09000001`, e2e `0x090000fd`; the epoch is far-future everywhere unless a config file sets it.
++Schedule entry: `config/params/config.go: initForkSchedule` (listed after Heze, `VersionEnum: version.Gloas`).
++`ConfigForkVersions` maps the BenchFork version to `version.Gloas`, so SSZ decoding by fork version (`encoding/ssz/detect`,
++`p2p/types/object_mapping.go`) picks the Gloas types.
++
++## Upgrade
++`beacon-chain/core/benchfork.UpgradeToBenchFork`, called from `transition.UpgradeState` when
++`slot % SLOTS_PER_EPOCH == 0 && epoch == BenchForkEpoch`. It copies the Gloas state and replaces `fork`
++(`previous_version = old current_version`, `current_version = BenchForkVersion`, `epoch = current epoch`).
++
++## How to gate code on BenchFork (types are unchanged)
++Gate on the epoch, as all Gloas code does, never on `state.Version()` (that stays `version.Gloas`):
++- `params.BenchForkEnabled()`: the fork is scheduled at all.
++- `params.BenchForkActive(epoch)` or `slots.ToEpoch(slot) >= params.BeaconConfig().BenchForkEpoch`: rules apply.
++- For a state: `slots.ToEpoch(st.Slot()) >= BenchForkEpoch` (equivalently `st.Fork().CurrentVersion == BenchForkVersion`
++  once the state has crossed the boundary).
++- For a block: the epoch of `block.Slot()`; blocks carry no version field, the Gloas SSZ type is used before and after.
++Beacon API: `Eth-Consensus-Version`/`version` fields stay `gloas` (they follow the SSZ type); `/eth/v1/beacon/states/{id}/fork`
++reports the BenchFork version, `/eth/v1/config/fork_schedule` lists it, `/eth/v1/config/spec` has `BENCHFORK_*`.
++
++## EL timestamp coupling
++`benchForkTime = genesis_time + BENCHFORK_FORK_EPOCH * SLOTS_PER_EPOCH * SECONDS_PER_SLOT` (geth `benchForkTime`).
++The Engine API methods are those of Gloas/Amsterdam (newPayloadV5, getPayloadV6, forkchoiceUpdatedV4), nothing switches.
++
++## Tests
++`testing/spectest/{minimal,mainnet}/benchfork`: fork upgrade, transition, sanity, finality and ssz_static runners over
++vectors generated from the pyspec (see eip-bench `scripts/cl_vectors.py`). Plain `go test`, vectors under
++`third_party/testdata/tests/<preset>/benchfork`.
+diff --git a/encoding/ssz/detect/configfork.go b/encoding/ssz/detect/configfork.go
+index 62ab1940703cf4fc1fd5650bea395a2f9c4e0301..ac25c7fe4106452d936a911300a00e39412d69c0 100644
+--- a/encoding/ssz/detect/configfork.go
++++ b/encoding/ssz/detect/configfork.go
+@@ -92,6 +92,9 @@ func FromForkVersion(cv [fieldparams.VersionLength]byte) (*VersionedUnmarshaler,
+ 		fork = version.Gloas
+ 	case bytesutil.ToBytes4(cfg.HezeForkVersion):
+ 		fork = version.Heze
++	case bytesutil.ToBytes4(cfg.BenchForkVersion):
++		// BenchFork is schema-compatible with Gloas.
++		fork = version.Gloas
+ 	default:
+ 		return nil, errors.Wrapf(ErrForkNotFound, "version=%#x", cv)
+ 	}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__finality__finality_test.go b/testing/spectest/mainnet/benchfork/benchfork__finality__finality_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..32dbdcbbcf81342a261db160aba41a2764e1152e
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__finality__finality_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/finality"
++)
++
++func TestMainnet_BenchFork_Finality(t *testing.T) {
++	finality.RunFinalityTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__fork__upgrade_to_benchfork_test.go b/testing/spectest/mainnet/benchfork/benchfork__fork__upgrade_to_benchfork_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a86868980596406d41ecbf12f7feddd6f8ca5d3
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__fork__upgrade_to_benchfork_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/benchfork/fork"
++)
++
++func TestMainnet_UpgradeToBenchFork(t *testing.T) {
++	fork.RunUpgradeToBenchFork(t, "mainnet")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__fork_transition__transition_test.go b/testing/spectest/mainnet/benchfork/benchfork__fork_transition__transition_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c762a3277cf4e592f6d99fcc4ac519e75cda81a
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__fork_transition__transition_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/benchfork/fork"
++)
++
++func TestMainnet_BenchFork_Transition(t *testing.T) {
++	fork.RunForkTransitionTest(t, "mainnet")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__sanity__blocks_test.go b/testing/spectest/mainnet/benchfork/benchfork__sanity__blocks_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..e41afd764b6e7ce8dde837f0cd869ef4ead17839
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__sanity__blocks_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMainnet_BenchFork_Sanity_Blocks(t *testing.T) {
++	sanity.RunBlockProcessingTestForFork(t, "mainnet", "benchfork", "sanity/blocks/pyspec_tests")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__sanity__slots_test.go b/testing/spectest/mainnet/benchfork/benchfork__sanity__slots_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6485b7485efab4bdc32774bede0254b39b40855b
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__sanity__slots_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMainnet_BenchFork_Sanity_Slots(t *testing.T) {
++	sanity.RunSlotProcessingTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__ssz_static__ssz_static_test.go b/testing/spectest/mainnet/benchfork/benchfork__ssz_static__ssz_static_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..eff80deb6ba2e76386bfb2e702fe761c11aa1e68
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__ssz_static__ssz_static_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/ssz_static"
++)
++
++func TestMainnet_BenchFork_SSZStatic(t *testing.T) {
++	ssz_static.RunSSZStaticTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__finality__finality_test.go b/testing/spectest/minimal/benchfork/benchfork__finality__finality_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c469e92680b30ec2e2a90e1f9451a6c3cfe10f02
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__finality__finality_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/finality"
++)
++
++func TestMinimal_BenchFork_Finality(t *testing.T) {
++	finality.RunFinalityTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__fork__upgrade_to_benchfork_test.go b/testing/spectest/minimal/benchfork/benchfork__fork__upgrade_to_benchfork_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..789971f1e5e27b7a4ddf35049933ca1d73c9a239
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__fork__upgrade_to_benchfork_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/benchfork/fork"
++)
++
++func TestMinimal_UpgradeToBenchFork(t *testing.T) {
++	fork.RunUpgradeToBenchFork(t, "minimal")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__fork_transition__transition_test.go b/testing/spectest/minimal/benchfork/benchfork__fork_transition__transition_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..396caae41b76aefd3a846e207bba76a1a979c680
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__fork_transition__transition_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/benchfork/fork"
++)
++
++func TestMinimal_BenchFork_Transition(t *testing.T) {
++	fork.RunForkTransitionTest(t, "minimal")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__sanity__blocks_test.go b/testing/spectest/minimal/benchfork/benchfork__sanity__blocks_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..da59245728d32dd814849637625623593851dfff
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__sanity__blocks_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMinimal_BenchFork_Sanity_Blocks(t *testing.T) {
++	sanity.RunBlockProcessingTestForFork(t, "minimal", "benchfork", "sanity/blocks/pyspec_tests")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__sanity__slots_test.go b/testing/spectest/minimal/benchfork/benchfork__sanity__slots_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..83985a4d99c3385dab995363904f153b08cabed7
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__sanity__slots_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMinimal_BenchFork_Sanity_Slots(t *testing.T) {
++	sanity.RunSlotProcessingTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__ssz_static__ssz_static_test.go b/testing/spectest/minimal/benchfork/benchfork__ssz_static__ssz_static_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5052740bbfac33acdb34ab46beb217aafb6f1d7d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__ssz_static__ssz_static_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/ssz_static"
++)
++
++func TestMinimal_BenchFork_SSZStatic(t *testing.T) {
++	ssz_static.RunSSZStaticTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/shared/benchfork/fork/transition.go b/testing/spectest/shared/benchfork/fork/transition.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..9f57c813c99c353b001ebf65768e8cfd4cfe13dd
+--- /dev/null
++++ b/testing/spectest/shared/benchfork/fork/transition.go
+@@ -0,0 +1,144 @@
++package fork
++
++import (
++	"context"
++	"fmt"
++	"path"
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
++	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/build/bazel"
++	"github.com/OffchainLabs/prysm/v7/config/params"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
++	types "github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
++	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/testing/require"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
++	"github.com/OffchainLabs/prysm/v7/testing/util"
++	"github.com/golang/snappy"
++)
++
++type Config struct {
++	PostFork    string `json:"post_fork"`
++	ForkEpoch   int    `json:"fork_epoch"`
++	ForkBlock   *int   `json:"fork_block"`
++	BlocksCount int    `json:"blocks_count"`
++}
++
++// RunForkTransitionTest is a helper function that runs BenchFork's transition core tests (Gloas -> BenchFork).
++func RunForkTransitionTest(t *testing.T, config string) {
++	params.SetupTestConfigCleanup(t)
++	require.NoError(t, utils.SetConfig(t, config))
++
++	testFolders, testsFolderPath := utils.TestFolders(t, config, "benchfork", "transition/core/pyspec_tests")
++	for _, folder := range testFolders {
++		t.Run(folder.Name(), func(t *testing.T) {
++			helpers.ClearCache()
++			file, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "meta.yaml")
++			require.NoError(t, err)
++			config := &Config{}
++			require.NoError(t, utils.UnmarshalYaml(file, config), "Failed to Unmarshal")
++
++			preforkBlocks := make([]*ethpb.SignedBeaconBlockGloas, 0)
++			postforkBlocks := make([]*ethpb.SignedBeaconBlockGloas, 0)
++			// Fork happens without any pre-fork blocks.
++			if config.ForkBlock == nil {
++				for i := 0; i < config.BlocksCount; i++ {
++					fileName := fmt.Sprint("blocks_", i, ".ssz_snappy")
++					blockFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), fileName)
++					require.NoError(t, err)
++					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
++					require.NoError(t, err, "Failed to decompress")
++					block := &ethpb.SignedBeaconBlockGloas{}
++					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
++					postforkBlocks = append(postforkBlocks, block)
++				}
++				// Fork happens with pre-fork blocks.
++			} else {
++				for i := 0; i <= *config.ForkBlock; i++ {
++					fileName := fmt.Sprint("blocks_", i, ".ssz_snappy")
++					blockFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), fileName)
++					require.NoError(t, err)
++					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
++					require.NoError(t, err, "Failed to decompress")
++					block := &ethpb.SignedBeaconBlockGloas{}
++					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
++					preforkBlocks = append(preforkBlocks, block)
++				}
++				for i := *config.ForkBlock + 1; i < config.BlocksCount; i++ {
++					fileName := fmt.Sprint("blocks_", i, ".ssz_snappy")
++					blockFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), fileName)
++					require.NoError(t, err)
++					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
++					require.NoError(t, err, "Failed to decompress")
++					block := &ethpb.SignedBeaconBlockGloas{}
++					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
++					postforkBlocks = append(postforkBlocks, block)
++				}
++			}
++
++			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
++			require.NoError(t, err)
++			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
++			require.NoError(t, err, "Failed to decompress")
++			beaconStateBase := &ethpb.BeaconStateGloas{}
++			require.NoError(t, beaconStateBase.UnmarshalSSZ(preBeaconStateSSZ), "Failed to unmarshal")
++			beaconState, err := state_native.New(beaconStateBase)
++			require.NoError(t, err)
++
++			bc := params.BeaconConfig().Copy()
++			bc.BlobSchedule = []params.BlobScheduleEntry{{MaxBlobsPerBlock: 9}}
++			bc.FuluForkEpoch = 0
++			bc.GloasForkEpoch = 0
++			bc.BenchForkEpoch = types.Epoch(config.ForkEpoch)
++			params.OverrideBeaconConfig(bc)
++
++			ctx := context.Background()
++			var ok bool
++			for _, b := range preforkBlocks {
++				wsb, err := blocks.NewSignedBeaconBlock(b)
++				require.NoError(t, err)
++				st, err := transition.ExecuteStateTransition(ctx, beaconState, wsb)
++				require.NoError(t, err)
++				beaconState, ok = st.(*state_native.BeaconState)
++				require.Equal(t, true, ok)
++			}
++
++			var transitionErr error
++			for _, b := range postforkBlocks {
++				wsb, err := blocks.NewSignedBeaconBlock(b)
++				require.NoError(t, err)
++				st, err := transition.ExecuteStateTransition(ctx, beaconState, wsb)
++				if err != nil {
++					transitionErr = err
++					break
++				}
++				beaconState, ok = st.(*state_native.BeaconState)
++				require.Equal(t, true, ok)
++			}
++
++			// A missing post state means the transition must be rejected.
++			if _, err := bazel.Runfile(path.Join(testsFolderPath, folder.Name(), "post.ssz_snappy")); err != nil {
++				require.ErrorContains(t, "could not locate file", err)
++				if transitionErr == nil {
++					t.Fatal("expected the transition to fail")
++				}
++				return
++			}
++			require.NoError(t, transitionErr)
++
++			postBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "post.ssz_snappy")
++			require.NoError(t, err)
++			postBeaconStateSSZ, err := snappy.Decode(nil /* dst */, postBeaconStateFile)
++			require.NoError(t, err, "Failed to decompress")
++			postBeaconState := &ethpb.BeaconStateGloas{}
++			require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
++
++			container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](beaconState.ToContainer())
++			require.NoError(t, err)
++			require.DeepEqual(t, postBeaconState, container, "Did not get expected post state")
++		})
++	}
++}
+diff --git a/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..532bae6c4dc514354435c6abe06c882110e82bc4
+--- /dev/null
++++ b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+@@ -0,0 +1,55 @@
++package fork
++
++import (
++	"path"
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/benchfork"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
++	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/testing/require"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
++	"github.com/OffchainLabs/prysm/v7/testing/util"
++	"github.com/golang/snappy"
++)
++
++// RunUpgradeToBenchFork is a helper function that runs BenchFork's fork spec tests.
++// It unmarshals a pre- and post-state to check `UpgradeToBenchFork` comply with spec implementation.
++func RunUpgradeToBenchFork(t *testing.T, config string) {
++	require.NoError(t, utils.SetConfig(t, config))
++
++	testFolders, testsFolderPath := utils.TestFolders(t, config, "benchfork", "fork/fork/pyspec_tests")
++	for _, folder := range testFolders {
++		t.Run(folder.Name(), func(t *testing.T) {
++			helpers.ClearCache()
++			folderPath := path.Join(testsFolderPath, folder.Name())
++
++			preStateFile, err := util.BazelFileBytes(path.Join(folderPath, "pre.ssz_snappy"))
++			require.NoError(t, err)
++			preStateSSZ, err := snappy.Decode(nil /* dst */, preStateFile)
++			require.NoError(t, err, "Failed to decompress")
++			preStateBase := &ethpb.BeaconStateGloas{}
++			if err := preStateBase.UnmarshalSSZ(preStateSSZ); err != nil {
++				t.Fatalf("Failed to unmarshal: %v", err)
++			}
++			preState, err := state_native.New(preStateBase)
++			require.NoError(t, err)
++			postState, err := benchfork.UpgradeToBenchFork(preState)
++			require.NoError(t, err)
++			postStateFromFunction, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](postState.ToContainerUnsafe())
++			require.NoError(t, err)
++
++			postStateFile, err := util.BazelFileBytes(path.Join(folderPath, "post.ssz_snappy"))
++			require.NoError(t, err)
++			postStateSSZ, err := snappy.Decode(nil /* dst */, postStateFile)
++			require.NoError(t, err, "Failed to decompress")
++			postStateFromFile := &ethpb.BeaconStateGloas{}
++			if err := postStateFromFile.UnmarshalSSZ(postStateSSZ); err != nil {
++				t.Fatalf("Failed to unmarshal: %v", err)
++			}
++
++			require.DeepSSZEqual(t, postStateFromFile, postStateFromFunction, "Post state does not match expected")
++		})
++	}
++}
+diff --git a/testing/spectest/shared/gloas/finality/finality.go b/testing/spectest/shared/gloas/finality/finality.go
+index 75f17e78a8adab982ba9f6422e4da02aeaf5560b..d8aad1862f56e64c2f1af3919e2ffc2b77350120 100644
+--- a/testing/spectest/shared/gloas/finality/finality.go
++++ b/testing/spectest/shared/gloas/finality/finality.go
+@@ -28,9 +28,14 @@ type Config struct {
+ 
+ // RunFinalityTest executes finality spec tests.
+ func RunFinalityTest(t *testing.T, config string) {
++	RunFinalityTestForFork(t, config, "gloas")
++}
++
++// RunFinalityTestForFork executes the finality spec tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunFinalityTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "finality/finality/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "finality/finality/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			params.SetupTestConfigCleanup(t)
+@@ -38,6 +43,9 @@ func RunFinalityTest(t *testing.T, config string) {
+ 			cfg.BlobSchedule = []params.BlobScheduleEntry{{MaxBlobsPerBlock: 9}}
+ 			cfg.FuluForkEpoch = 0
+ 			cfg.GloasForkEpoch = 0
++			if fork == "benchfork" {
++				cfg.BenchForkEpoch = 0
++			}
+ 			params.OverrideBeaconConfig(cfg)
+ 
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/sanity/block_processing.go b/testing/spectest/shared/gloas/sanity/block_processing.go
+index 8e201762f59c58bd339425eeb1753a9b53292580..7e6c6a938cac362ea3baf84b3de03451f244a534 100644
+--- a/testing/spectest/shared/gloas/sanity/block_processing.go
++++ b/testing/spectest/shared/gloas/sanity/block_processing.go
+@@ -33,9 +33,14 @@ type Config struct {
+ 
+ // RunBlockProcessingTest executes "sanity/blocks" tests.
+ func RunBlockProcessingTest(t *testing.T, config, folderPath string) {
++	RunBlockProcessingTestForFork(t, config, "gloas", folderPath)
++}
++
++// RunBlockProcessingTestForFork executes "sanity/blocks"-style tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", folderPath)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, folderPath)
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			params.SetupTestConfigCleanup(t)
+@@ -43,6 +48,9 @@ func RunBlockProcessingTest(t *testing.T, config, folderPath string) {
+ 			cfg.BlobSchedule = []params.BlobScheduleEntry{{MaxBlobsPerBlock: 9}}
+ 			cfg.FuluForkEpoch = 0
+ 			cfg.GloasForkEpoch = 0
++			if fork == "benchfork" {
++				cfg.BenchForkEpoch = 0
++			}
+ 			params.OverrideBeaconConfig(cfg)
+ 
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/sanity/slot_processing.go b/testing/spectest/shared/gloas/sanity/slot_processing.go
+index 6b90024674ca7c6b03bba9290e01535d87d0aa3e..1e5ba8ea7eaf9ed6c62d5f0d93f5757f45db5b2c 100644
+--- a/testing/spectest/shared/gloas/sanity/slot_processing.go
++++ b/testing/spectest/shared/gloas/sanity/slot_processing.go
+@@ -20,9 +20,14 @@ func init() {
+ 
+ // RunSlotProcessingTests executes "sanity/slots" tests.
+ func RunSlotProcessingTests(t *testing.T, config string) {
++	RunSlotProcessingTestsForFork(t, config, "gloas")
++}
++
++// RunSlotProcessingTestsForFork executes "sanity/slots" tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "sanity/slots/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "sanity/slots/pyspec_tests")
+ 
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/ssz_static/ssz_static.go b/testing/spectest/shared/gloas/ssz_static/ssz_static.go
+index 1192cc3023bcd365e70e7bbe7ca8137904f1ab4e..e5b3efb34f6f38737db766e428f73a69f2e21463 100644
+--- a/testing/spectest/shared/gloas/ssz_static/ssz_static.go
++++ b/testing/spectest/shared/gloas/ssz_static/ssz_static.go
+@@ -17,7 +17,12 @@ import (
+ 
+ // RunSSZStaticTests executes "ssz_static" tests.
+ func RunSSZStaticTests(t *testing.T, config string) {
+-	common.RunSSZStaticTests(t, config, "gloas", unmarshalledSSZ, customHtr)
++	RunSSZStaticTestsForFork(t, config, "gloas")
++}
++
++// RunSSZStaticTestsForFork executes "ssz_static" tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunSSZStaticTestsForFork(t *testing.T, config, fork string) {
++	common.RunSSZStaticTests(t, config, fork, unmarshalledSSZ, customHtr)
+ }
+ 
+ func customHtr(t *testing.T, htrs []common.HTR, object any) []common.HTR {

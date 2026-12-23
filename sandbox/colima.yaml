@@ -1,0 +1,89 @@
+# Reference Colima config for a macOS eip-bench host: colima 0.10.3 on Apple silicon, Docker runtime, a vz VM with
+# virtiofs mounts. Copy it to ~/.colima/default/colima.yaml (the default profile) before the first `colima start`.
+# Colima rewrites that file in its own format when it starts, so this copy stays the reference.
+#
+# Colima also expands ~ and $VARS in mount locations, but absolute paths are unambiguous, so this file uses the
+# placeholder /Users/<you>: replace it everywhere with the home directory of the account that runs eip-bench, and
+# create the mounted directories before `colima start`.
+#
+# The mounts are explicit. The harness bind-mounts host directories into containers, and Docker looks those paths up
+# inside the VM, so the VM must share each of them at the same path. Do not count on
+# Colima's default mount of $HOME: on one host (2026-12-14) a fresh colima 0.10.3 VM started over SSH with the default
+# mounts shared nothing, and every bind mount arrived empty. Colima refuses overlapping mounts, so leave out a directory
+# that lies inside another mount (a checkout inside the work dir, say).
+#
+# Every key but cpu, memory, docker, vmType, mountType and mounts keeps colima 0.10.3's default.
+
+# A large VM: size cpu and memory (GiB) to the host.
+cpu: 16
+memory: 112
+# GiB for images, volumes and build caches. It can only grow after the VM is created, so size it to the host too.
+disk: 100
+arch: host
+runtime: docker
+modelRunner: docker
+hostname: null
+kubernetes:
+  enabled: false
+  version: v1.35.0+k3s1
+  k3sArgs: [--disable=traefik]
+  port: 0
+autoActivate: true
+network:
+  address: false
+  mode: shared
+  interface: en0
+  preferredRoute: false
+  dns: []
+  dnsHosts:
+    host.docker.internal: host.lima.internal
+  hostAddresses: false
+  gatewayAddress: 192.168.5.2
+forwardAgent: false
+# The Docker daemon config (daemon.json): more address pools than Docker's default, for the networks of parallel
+# scoring.
+docker:
+  default-address-pools:
+    - base: 10.128.0.0/9
+      size: 24
+vmType: vz
+portForwarder: ssh
+rosetta: false
+binfmt: true
+nestedVirtualization: false
+mountType: virtiofs
+mountInotify: false
+cpuType: host
+provision: []
+sshConfig: true
+sshPort: 0
+mounts:
+  # The work dir ($EIPBENCH_WORK, default ~/eip-bench-work): hidden data, runs, logs, the hive binaries and the temp
+  # dir (run and rescore set TMPDIR=$EIPBENCH_WORK/tmp).
+  - location: /Users/<you>/eip-bench-work
+    writable: true
+  # Exported base and client trees (eip_bench.config.CACHE).
+  - location: /Users/<you>/.cache/eipbench-pair
+    writable: true
+  # The checkout: one entry per checkout on the host.
+  - location: /Users/<you>/eip-bench
+    writable: true
+  # The root of the run dirs to score, when it lives outside the work dir: add it here.
+  # - location: /Users/<you>/<run-dir root>
+  #   writable: true
+  # A host that also runs agents: their credentials, secrets and proxy allowlists.
+  # The containers mount them read-only, so the VM can too.
+  # - location: /Users/<you>/.config/eip-bench
+  #   writable: false
+  # - location: /Users/<you>/.cache/eipbench-agent-secrets
+  #   writable: false
+  # - location: /Users/<you>/.cache/eipbench-agent-proxy
+  #   writable: false
+  # - location: /Users/<you>/.codex
+  #   writable: false
+  # - location: /Users/<you>/.gemini/antigravity-cli
+  #   writable: false
+diskImage: ""
+forceDiskImage: false
+rootDisk: 20
+env: {}

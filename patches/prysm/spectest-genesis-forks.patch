@@ -1,0 +1,39 @@
+lower-activation-balance: scoring-only spec-test runner overlay, applied to the task's Prysm base testing/spectest at CL
+scoring (eip_bench.plugins.components.cl_overlay). utils.SetConfig schedules Altair..Gloas at genesis: the vectors start
+from Gloas states, and Prysm's IsEligibleForActivationQueue applies its Electra rule (effective balance >=
+MIN_ACTIVATION_BALANCE, the rule this task lowers) only from ElectraForkEpoch, which the minimal preset leaves at
+FAR_FUTURE_EPOCH (REVIEW-medium-cl.md E).
+
+diff --git a/testing/spectest/utils/config.go b/testing/spectest/utils/config.go
+index 88cadfb..62a184c 100644
+--- a/testing/spectest/utils/config.go
++++ b/testing/spectest/utils/config.go
+@@ -24,6 +24,7 @@ func SetConfig(t testing.TB, config string) error {
+ 	switch config {
+ 	case "minimal":
+ 		cfg := params.MinimalSpecConfig().Copy()
++		genesisForks(cfg)
+ 		if BenchForkFromGenesis {
+ 			cfg.BenchForkEpoch = 0
+ 		}
+@@ -31,6 +32,7 @@ func SetConfig(t testing.TB, config string) error {
+ 		return nil
+ 	case "mainnet":
+ 		cfg := params.MainnetConfig().Copy()
++		genesisForks(cfg)
+ 		if BenchForkFromGenesis {
+ 			cfg.BenchForkEpoch = 0
+ 		}
+@@ -42,3 +44,12 @@ func SetConfig(t testing.TB, config string) error {
+ 		return fmt.Errorf("did not receive a valid config, instead received this %s", config)
+ 	}
+ }
++
++// genesisForks schedules Altair through Gloas at genesis (eip-bench scoring overlay, lower-activation-balance). Every
++// BenchFork vector starts from a Gloas state, so on the chain it comes from these forks are active: Prysm branches on
++// their epochs (IsEligibleForActivationQueue takes its Electra rule only from ElectraForkEpoch), and the presets leave
++// them at FAR_FUTURE_EPOCH (minimal) or at mainnet's dates. Same schedule as params.SetGenesisFork(t, cfg, version.Gloas).
++func genesisForks(cfg *params.BeaconChainConfig) {
++	cfg.AltairForkEpoch, cfg.BellatrixForkEpoch, cfg.CapellaForkEpoch, cfg.DenebForkEpoch = 0, 0, 0, 0
++	cfg.ElectraForkEpoch, cfg.FuluForkEpoch, cfg.GloasForkEpoch = 0, 0, 0
++}

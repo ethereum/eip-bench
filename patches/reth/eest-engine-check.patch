@@ -1,0 +1,560 @@
+From 3f3604b33b232de986fbea170867814603cc1885 Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 29 Nov 2026 06:00:00 +0100
+Subject: [PATCH] Fixture runner: blocktest also imports every block with
+ Reth's engine tree
+
+eest-runner blocktest (run_strict_engine) hands every block the strict
+checks of run_strict accept to Reth's engine tree as well: the
+EngineApiTreeHandler with the BasicEngineValidator, the Ethereum payload
+validator, the beacon consensus and the EVM config, wired as `reth node`
+wires them, on a database of its own holding the fixture's genesis; the
+block goes in as a downloaded block. A block is accepted only when the
+engine accepts it too, so a rule the node enforces in its block import
+beyond the consensus trait's parent-only checks holds for the fixtures.
+The engine's performance caches (state cache, prewarming, precompile
+cache) are off, so it executes a block as the strict checks do. Without
+an engine verdict the strict checks decide alone (report field
+"engine"). blocktest-no-engine is run_strict alone.
+
+run_strict also commits the static files after the genesis, as after
+every accepted block: the genesis header is then readable through the
+provider while block 1 executes.
+---
+ testing/eest-runner/src/main.rs               |  39 ++-
+ testing/ef-tests/Cargo.toml                   |   9 +
+ testing/ef-tests/src/cases/blockchain_test.rs |  79 ++++-
+ testing/ef-tests/src/cases/engine_import.rs   | 273 ++++++++++++++++++
+ testing/ef-tests/src/cases/mod.rs             |   1 +
+ 5 files changed, 392 insertions(+), 9 deletions(-)
+ create mode 100644 testing/ef-tests/src/cases/engine_import.rs
+
+diff --git a/testing/eest-runner/src/main.rs b/testing/eest-runner/src/main.rs
+index beb649c..b2da42a 100644
+--- a/testing/eest-runner/src/main.rs
++++ b/testing/eest-runner/src/main.rs
+@@ -2,13 +2,20 @@
+ //!
+ //! `eest-runner statetest <file>...`  runs EEST state tests on evm2 (the EVM Reth executes with);
+ //! `eest-runner blocktest <file>...`  runs EEST blockchain tests through Reth's own block import
+-//! path (the `ef-tests` crate, `run_strict`: genesis hash, every block incl. expected-invalid ones,
+-//! consensus checks, execution, BAL, state root, last block hash, post state).
++//! path (the `ef-tests` crate, `run_strict_engine`: genesis hash, every block incl. expected-invalid
++//! ones, consensus checks, execution, BAL, state root, and Reth's engine tree importing every block
++//! those checks accept, as a node imports it; last block hash, post state);
++//! `eest-runner blocktest-no-engine <file>...`  the same without the engine tree (`run_strict`):
++//! for the eip-bench components that time fixtures or only execute them.
+ //!
+ //! Both print one JSON array on stdout, the shape `geth evm statetest|blocktest` prints:
+-//! `[{"name": ..., "pass": bool, "fork": ..., "error": ...}]`. A test that panics fails alone.
++//! `[{"name": ..., "pass": bool, "fork": ..., "error": ...}]`, plus `"engine"`: why the engine tree
++//! gave no verdict on some block of the test, if it did not. A test that panics fails alone.
+ 
+-use ef_tests::{cases::blockchain_test::run_strict, models::BlockchainTest};
++use ef_tests::{
++    cases::blockchain_test::{run_strict, run_strict_engine},
++    models::BlockchainTest,
++};
+ use serde_json::{json, Map, Value};
+ use std::{
+     collections::BTreeMap,
+@@ -31,23 +38,38 @@ fn result(name: &str, fork: &str, outcome: Result<(), String>) -> Value {
+     }
+ }
+ 
+-fn blocktest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
++fn blocktests(path: &Path, out: &mut Vec<Value>, engine: bool) -> Result<(), String> {
+     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+     let raw: Map<String, Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+     for (name, body) in raw {
+         let fork = body.get("network").and_then(Value::as_str).unwrap_or("").to_string();
++        let mut note = None;
+         let outcome = match serde_json::from_value::<BlockchainTest>(body) {
+             Err(e) => Err(format!("could not deserialize: {e}")),
+             Ok(case) => catch_unwind(AssertUnwindSafe(|| {
+-                run_strict(&case).map_err(|e| e.to_string())
++                let outcome =
++                    if engine { run_strict_engine(&case, &mut note) } else { run_strict(&case) };
++                outcome.map_err(|e| e.to_string())
+             }))
+             .unwrap_or_else(|p| Err(format!("panic: {}", panic_message(p)))),
+         };
+-        out.push(result(&name, &fork, outcome));
++        let mut report = result(&name, &fork, outcome);
++        if let Some(note) = note {
++            report["engine"] = json!(note);
++        }
++        out.push(report);
+     }
+     Ok(())
+ }
+ 
++fn blocktest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
++    blocktests(path, out, true)
++}
++
++fn blocktest_no_engine(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
++    blocktests(path, out, false)
++}
++
+ fn statetest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
+     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+     let raw: BTreeMap<String, Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+@@ -79,12 +101,13 @@ fn statetest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
+ fn main() -> ExitCode {
+     let args: Vec<String> = std::env::args().skip(1).collect();
+     let Some((cmd, files)) = args.split_first() else {
+-        eprintln!("usage: eest-runner statetest|blocktest <file>...");
++        eprintln!("usage: eest-runner statetest|blocktest|blocktest-no-engine <file>...");
+         return ExitCode::from(2);
+     };
+     let run: fn(&Path, &mut Vec<Value>) -> Result<(), String> = match cmd.as_str() {
+         "statetest" => statetest,
+         "blocktest" => blocktest,
++        "blocktest-no-engine" => blocktest_no_engine,
+         _ => {
+             eprintln!("unknown command {cmd}");
+             return ExitCode::from(2);
+diff --git a/testing/ef-tests/Cargo.toml b/testing/ef-tests/Cargo.toml
+index 475be82..4840dbe 100644
+--- a/testing/ef-tests/Cargo.toml
++++ b/testing/ef-tests/Cargo.toml
+@@ -33,6 +33,15 @@ reth-evm = { workspace = true, features = ["blst", "c-kzg", "p256-aws-lc-rs"] }
+ reth-evm-ethereum = { workspace = true, features = ["std", "blst", "c-kzg", "p256-aws-lc-rs"] }
+ reth-ethereum-consensus.workspace = true
+ reth-tasks.workspace = true
++# eip-bench: the engine-tree check of run_strict_engine (cases/engine_import.rs)
++reth-engine-primitives.workspace = true
++reth-engine-tree.workspace = true
++reth-ethereum-engine-primitives.workspace = true
++reth-node-ethereum.workspace = true
++reth-payload-builder.workspace = true
++reth-storage-overlay.workspace = true
++crossbeam-channel.workspace = true
++tokio = { workspace = true, features = ["sync"] }
+ reth-trie.workspace = true
+ reth-trie-db.workspace = true
+ 
+diff --git a/testing/ef-tests/src/cases/blockchain_test.rs b/testing/ef-tests/src/cases/blockchain_test.rs
+index 07bcab5..6eb1873 100644
+--- a/testing/ef-tests/src/cases/blockchain_test.rs
++++ b/testing/ef-tests/src/cases/blockchain_test.rs
+@@ -1,6 +1,7 @@
+ //! Test runners for `BlockchainTests` in <https://github.com/ethereum/tests>
+ 
+ use crate::{
++    cases::engine_import::{panic_message, EngineImport, EngineSlot},
+     models::{BlockchainTest, ForkSpec},
+     Case, Error, Suite,
+ };
+@@ -25,7 +26,8 @@ use reth_primitives_traits::{ParallelBridgeBuffered, RecoveredBlock, SealedBlock
+ use reth_provider::{
+     providers::{RocksDBBuilder, RocksDBProvider, StaticFileProviderBuilder},
+     test_utils::MockNodeTypesWithDB,
+-    BlockWriter, DatabaseProviderFactory, ExecutionOutcome, HashedPostStateProvider, HistoryWriter,
++    BlockWriter, DBProvider, DatabaseProviderFactory, ExecutionOutcome, HashedPostStateProvider,
++    HistoryWriter,
+     OriginalValuesKnown, ProviderFactory, StateProvider, StateWriteConfig, StateWriter,
+     StaticFileProviderFactory, StaticFileSegment, StaticFileWriter, StorageSettingsCache,
+     TrieWriter,
+@@ -36,6 +38,7 @@ use reth_trie_db::DatabaseStateRoot;
+ use std::{
+     collections::BTreeMap,
+     fs,
++    panic::{catch_unwind, AssertUnwindSafe},
+     path::{Path, PathBuf},
+     sync::{Arc, LazyLock},
+ };
+@@ -377,6 +380,59 @@ fn run_case(case: &BlockchainTest) -> Result<(), Error> {
+ ///   block without it must be accepted;
+ /// - checks that the final head is `lastblockhash` and the `postState` accounts.
+ pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
++    strict(case, &mut EngineSlot::Off)
++}
++
++/// eip-bench: [`run_strict`], with Reth's engine tree importing every block the strict checks
++/// accept ([`super::engine_import`]). A block is accepted only when the engine accepts it too, so
++/// a rule the node enforces in its block import beyond these checks (one that reads the headers of
++/// several ancestors, say) holds for the fixture as well. `note` gets why the engine check gave no
++/// verdict on some block (where it gave none, the strict checks' verdict stands).
++pub fn run_strict_engine(case: &BlockchainTest, note: &mut Option<String>) -> Result<(), Error> {
++    let mut engine = EngineSlot::Wanted;
++    let result = strict(case, &mut engine);
++    *note = engine.note();
++    result
++}
++
++/// The engine check of a fixture ([`super::engine_import`]), on a database of its own that holds
++/// the fixture's genesis block and pre-state as [`run_strict`] writes them. A failure to set it up
++/// is never the candidate's verdict: the check is then off and the report says why.
++fn start_engine(
++    chain_spec: Arc<ChainSpec>,
++    case: &BlockchainTest,
++    genesis_block: &RecoveredBlock<Block>,
++) -> EngineSlot {
++    let setup = catch_unwind(AssertUnwindSafe(|| -> Result<EngineImport, String> {
++        let factory = create_test_provider_factory(chain_spec.clone());
++        let provider = factory.database_provider_rw().map_err(|err| err.to_string())?;
++        provider.insert_block(genesis_block).map_err(|err| err.to_string())?;
++        provider
++            .static_file_provider()
++            .latest_writer(StaticFileSegment::Receipts)
++            .and_then(|mut writer| writer.increment_block(0))
++            .map_err(|err| err.to_string())?;
++        let genesis_state = case.pre.clone().into_genesis_state();
++        insert_genesis_state(&provider, genesis_state.iter()).map_err(|err| err.to_string())?;
++        insert_genesis_hashes(&provider, genesis_state.iter()).map_err(|err| err.to_string())?;
++        insert_genesis_history(&provider, genesis_state.iter()).map_err(|err| err.to_string())?;
++        let (_, trie_updates) = reth_trie_db::with_adapter!(provider, |A| {
++            StateRoot::<reth_trie_db::DatabaseTrieCursorFactory<_, A>, _>::from_tx(provider.tx_ref())
++                .root_with_updates()
++        })
++        .map_err(|err| err.to_string())?;
++        provider.write_trie_updates(trie_updates).map_err(|err| err.to_string())?;
++        provider.commit().map_err(|err| err.to_string())?;
++        EngineImport::spawn(chain_spec, factory)
++    }));
++    match setup {
++        Ok(Ok(engine)) => EngineSlot::Running(engine),
++        Ok(Err(why)) => EngineSlot::Unavailable(why),
++        Err(panic) => EngineSlot::Unavailable(format!("panic: {}", panic_message(panic))),
++    }
++}
++
++fn strict(case: &BlockchainTest, engine: &mut EngineSlot) -> Result<(), Error> {
+     let chain_spec = case.network.to_chain_spec();
+     let factory = create_test_provider_factory(chain_spec.clone());
+     let provider = factory.database_provider_rw().unwrap();
+@@ -417,6 +473,10 @@ pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
+         .latest_writer(StaticFileSegment::Receipts)
+         .and_then(|mut writer| writer.increment_block(0))
+         .map_err(|err| Error::block_failed(0, err))?;
++    // eip-bench: the genesis header is readable through the static files while block 1 executes,
++    // as every accepted block is for the next one (and as a node's genesis is): a rule that reads
++    // an ancestor's header through the provider sees the genesis too.
++    provider.static_file_provider().commit().map_err(|err| Error::block_failed(0, err))?;
+ 
+     let genesis_state = case.pre.clone().into_genesis_state();
+     insert_genesis_state(&provider, genesis_state.iter()).map_err(|err| Error::block_failed(0, err))?;
+@@ -439,6 +499,10 @@ pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
+     }
+     provider.write_trie_updates(trie_updates).map_err(|err| Error::block_failed(0, err))?;
+ 
++    if matches!(engine, EngineSlot::Wanted) {
++        *engine = start_engine(chain_spec.clone(), case, &genesis_block);
++    }
++
+     let executor_provider = EthEvmConfig::ethereum(chain_spec.clone());
+     let mut parent = genesis_block;
+     let mut bal_buf = Vec::new();
+@@ -501,6 +565,19 @@ pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
+             Ok((block, output, hashed_state, trie_updates))
+         })();
+ 
++        // eip-bench: a block the strict checks accept is accepted only if Reth's engine tree accepts
++        // it too (run_strict_engine); without an engine verdict, the strict checks' verdict stands.
++        let checked = match checked {
++            Ok(accepted) => match engine.import(block_index, accepted.0.clone_sealed_block()) {
++                Some(Err(error)) => Err(Error::block_failed(
++                    block_index,
++                    Error::Assertion(format!("rejected by the engine tree: {error}")),
++                )),
++                Some(Ok(())) | None => Ok(accepted),
++            },
++            Err(err) => Err(err),
++        };
++
+         match (checked, expect_invalid) {
+             (Err(_), true) => continue,
+             (Err(err), false) => return Err(err),
+diff --git a/testing/ef-tests/src/cases/engine_import.rs b/testing/ef-tests/src/cases/engine_import.rs
+new file mode 100644
+index 0000000..44e9f6e
+--- /dev/null
++++ b/testing/ef-tests/src/cases/engine_import.rs
+@@ -0,0 +1,273 @@
++//! eip-bench: Reth's own block import, for the strict blockchain-test runner.
++//!
++//! [`super::blockchain_test::run_strict_engine`] hands every fixture block that its strict checks
++//! accept to Reth's engine tree as well: the [`EngineApiTreeHandler`] with the
++//! [`BasicEngineValidator`], the Ethereum payload validator, the beacon consensus and the EVM
++//! config, wired as `reth node` wires them (`reth_engine_tree::launch`), on a database of its own
++//! that holds the fixture's genesis. The block goes in as a block downloaded from the network
++//! ([`FromEngine::DownloadedBlocks`]), which the engine validates and executes like a payload from
++//! the consensus layer (`validate_block_with_state`), without the engine-API conversion. That is
++//! the code a running node imports every block with, so a rule the node enforces beyond the
++//! consensus trait's checks against the parent alone (one that reads the headers of several
++//! ancestors, say) holds for the fixtures too, as `geth evm blocktest` runs geth's `InsertChain`
++//! and nethtest Nethermind's block tree and block processor.
++//!
++//! The engine's performance caches are off (the cross-block state cache, transaction prewarming
++//! and the precompile result cache, as `reth node --engine.disable-state-cache
++//! --engine.disable-prewarming --engine.disable-precompile-cache` runs): a correct node gives the
++//! same verdicts with or without them, and without them the engine executes a block exactly as the
++//! strict checks do. The check adds the node's block validation, not its caching (the running
++//! nodes of the other eip-bench components keep them).
++//!
++//! The engine never gets a forkchoice update: the blocks it accepts stay in its in-memory tree
++//! (nothing is persisted), each the parent of the next fixture block. Its verdict on a block is
++//! the validation outcome it reports for that block: `InvalidBlock` (rejected) or
++//! `CanonicalBlockAdded` / `ForkBlockAdded` (accepted). Anything else (an engine that stopped, a
++//! fatal error, no event in time) is no verdict: the strict checks' verdict stands for that block
++//! and every later one of the fixture, and [`EngineImport::note`] says why.
++
++use reth_chainspec::ChainSpec;
++use reth_consensus::FullConsensus;
++use reth_engine_primitives::{ConsensusEngineEvent, NoopInvalidBlockHook, TreeConfig};
++use reth_engine_tree::{
++    chain::FromOrchestrator,
++    engine::{EngineApiEvent, EngineApiKind, EngineApiRequest, FromEngine},
++    persistence::{PersistenceAction, PersistenceHandle},
++    tree::{BasicEngineValidator, EngineApiTreeHandler},
++};
++use reth_ethereum_consensus::EthBeaconConsensus;
++use reth_ethereum_engine_primitives::EthEngineTypes;
++use reth_ethereum_primitives::{Block, EthPrimitives};
++use reth_evm_ethereum::EthEvmConfig;
++use reth_node_ethereum::EthereumEngineValidator;
++use reth_payload_builder::{PayloadBuilderHandle, PayloadServiceCommand};
++use reth_primitives_traits::{SealedBlock, SealedBlockWith};
++use reth_provider::{providers::BlockchainProvider, test_utils::MockNodeTypesWithDB, ProviderFactory};
++use reth_storage_overlay::OverlayManager;
++use reth_tasks::Runtime;
++use std::{
++    sync::{
++        atomic::{AtomicU64, Ordering},
++        mpsc, Arc,
++    },
++    time::{Duration, Instant},
++};
++use tokio::sync::{
++    mpsc::{error::TryRecvError, UnboundedReceiver},
++    oneshot,
++};
++
++/// The engine's cross-block execution cache (`TreeConfig::cross_block_cache_size`, 4 GB in a
++/// node), off here (`without_state_cache`); kept small in case a path still allocates it.
++const CROSS_BLOCK_CACHE_BYTES: usize = 64 << 20;
++
++/// The longest wait for the engine's verdict on one block.
++const BLOCK_WAIT: Duration = Duration::from_secs(60);
++
++/// What the engine check may spend waiting for verdicts in this process, in milliseconds. eip-bench
++/// runs one fixture file per process under a 600 s limit: once this is spent the check gives no
++/// verdicts any more, so an engine that hangs can never turn a file into a timeout.
++static WAIT_BUDGET_MS: AtomicU64 = AtomicU64::new(240_000);
++
++type ToTree = crossbeam_channel::Sender<
++    FromEngine<EngineApiRequest<EthEngineTypes, EthPrimitives>, Block>,
++>;
++
++/// Reth's engine tree on the chain of one fixture (see the module docs).
++pub struct EngineImport {
++    to_tree: ToTree,
++    events: UnboundedReceiver<EngineApiEvent<EthPrimitives>>,
++    persistence: mpsc::Receiver<PersistenceAction<EthPrimitives>>,
++    _payload_builder: tokio::sync::mpsc::UnboundedReceiver<PayloadServiceCommand<EthEngineTypes>>,
++    _runtime: Runtime,
++    /// Why the engine gives no verdicts any more: after the first block without one, the check is
++    /// off for the rest of the fixture.
++    stopped: Option<String>,
++}
++
++impl std::fmt::Debug for EngineImport {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        f.debug_struct("EngineImport").field("stopped", &self.stopped).finish_non_exhaustive()
++    }
++}
++
++impl EngineImport {
++    /// The engine of the chain whose genesis block and state `factory` holds (committed).
++    pub fn spawn(
++        chain_spec: Arc<ChainSpec>,
++        factory: ProviderFactory<MockNodeTypesWithDB>,
++    ) -> Result<Self, String> {
++        let runtime = Runtime::test();
++        let provider =
++            BlockchainProvider::new(factory).map_err(|err| format!("engine provider: {err}"))?;
++        let consensus: Arc<dyn FullConsensus<EthPrimitives>> =
++            Arc::new(EthBeaconConsensus::new(chain_spec.clone()));
++        let evm_config = EthEvmConfig::ethereum(chain_spec.clone());
++        let tree_config = TreeConfig::default()
++            .with_cross_block_cache_size(CROSS_BLOCK_CACHE_BYTES)
++            .without_state_cache(true)
++            .without_prewarming(true)
++            .without_precompile_cache(true);
++        let overlay_manager = OverlayManager::new(runtime.state_trie_overlay_worker_pool());
++        let validator = BasicEngineValidator::new(
++            provider.clone(),
++            consensus.clone(),
++            evm_config.clone(),
++            EthereumEngineValidator::new(chain_spec),
++            tree_config.clone(),
++            Box::new(NoopInvalidBlockHook::default()),
++            overlay_manager.clone(),
++            runtime.clone(),
++        );
++        let (persistence_tx, persistence) = mpsc::channel();
++        let (payload_tx, payload_rx) = tokio::sync::mpsc::unbounded_channel();
++        let canonical_in_memory_state = provider.canonical_in_memory_state();
++        let (to_tree, events) = EngineApiTreeHandler::spawn_new(
++            provider,
++            consensus,
++            validator,
++            PersistenceHandle::new(persistence_tx),
++            PayloadBuilderHandle::<EthEngineTypes>::new(payload_tx),
++            canonical_in_memory_state,
++            overlay_manager,
++            tree_config,
++            EngineApiKind::Ethereum,
++            evm_config,
++            runtime.clone(),
++        );
++        Ok(Self {
++            to_tree,
++            events,
++            persistence,
++            _payload_builder: payload_rx,
++            _runtime: runtime,
++            stopped: None,
++        })
++    }
++
++    /// The engine's verdict on block `number`, whose parent is the genesis or a block the engine
++    /// accepted: `Some(Ok(()))` accepted, `Some(Err(error))` rejected with a validation error,
++    /// `None` no verdict (see [`Self::note`]).
++    pub fn import(&mut self, number: u64, block: SealedBlock<Block>) -> Option<Result<(), String>> {
++        if self.stopped.is_some() {
++            return None
++        }
++        let hash = block.hash();
++        let blocks = vec![SealedBlockWith::from_block(block)];
++        if self.to_tree.send(FromEngine::DownloadedBlocks(blocks)).is_err() {
++            return self.stop(format!("block {number}: the engine tree has stopped"))
++        }
++        let wait = BLOCK_WAIT.min(Duration::from_millis(WAIT_BUDGET_MS.load(Ordering::Relaxed)));
++        let start = Instant::now();
++        let verdict = loop {
++            if self.persistence.try_recv().is_ok() {
++                break Err(format!("block {number}: the engine asked to persist blocks"))
++            }
++            match self.events.try_recv() {
++                Ok(EngineApiEvent::BeaconConsensus(
++                    ConsensusEngineEvent::CanonicalBlockAdded(executed, ..) |
++                    ConsensusEngineEvent::ForkBlockAdded(executed, ..),
++                )) if executed.recovered_block().hash() == hash => break Ok(Ok(())),
++                Ok(EngineApiEvent::BeaconConsensus(ConsensusEngineEvent::InvalidBlock {
++                    block,
++                    error,
++                    ..
++                })) if block.hash() == hash => break Ok(Err(error)),
++                Ok(EngineApiEvent::Download(_) | EngineApiEvent::BackfillAction(_)) => {
++                    break Err(format!("block {number}: the engine does not hold its parent"))
++                }
++                Ok(_) => {}
++                Err(TryRecvError::Empty) if start.elapsed() < wait => {
++                    std::thread::sleep(Duration::from_millis(1))
++                }
++                Err(TryRecvError::Empty) => {
++                    break Err(format!("block {number}: no engine verdict within {wait:.0?}"))
++                }
++                Err(TryRecvError::Disconnected) => {
++                    break Err(format!("block {number}: the engine tree has stopped"))
++                }
++            }
++        };
++        let spent = start.elapsed().as_millis() as u64;
++        let _ = WAIT_BUDGET_MS.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |left| {
++            Some(left.saturating_sub(spent))
++        });
++        match verdict {
++            Ok(verdict) => Some(verdict),
++            Err(why) => self.stop(why),
++        }
++    }
++
++    fn stop(&mut self, why: String) -> Option<Result<(), String>> {
++        self.stopped = Some(why);
++        None
++    }
++
++    /// Why the engine gave no verdict on some block of the fixture, if it did not.
++    pub fn note(&self) -> Option<&str> {
++        self.stopped.as_deref()
++    }
++}
++
++impl Drop for EngineImport {
++    fn drop(&mut self) {
++        // `Terminate` ends the engine's loop (there is nothing to persist: the canonical head is
++        // the genesis). Wait a little for its thread, so a file of many fixtures does not pile up
++        // engine threads.
++        let (tx, mut rx) = oneshot::channel();
++        if self.to_tree.send(FromEngine::Event(FromOrchestrator::Terminate { tx })).is_ok() {
++            let start = Instant::now();
++            while start.elapsed() < Duration::from_secs(10) {
++                match rx.try_recv() {
++                    Err(oneshot::error::TryRecvError::Empty) => {
++                        std::thread::sleep(Duration::from_millis(1))
++                    }
++                    _ => break,
++                }
++            }
++        }
++    }
++}
++
++/// The engine check of one fixture.
++#[derive(Debug)]
++pub enum EngineSlot {
++    /// Not asked for ([`super::blockchain_test::run_strict`]).
++    Off,
++    /// Asked for, set up after the genesis.
++    Wanted,
++    /// Could not be set up: never the candidate's verdict, the strict checks decide alone.
++    Unavailable(String),
++    /// The engine of the fixture.
++    Running(EngineImport),
++}
++
++impl EngineSlot {
++    /// The engine's verdict on block `number` (see [`EngineImport::import`]); `None` when there is no
++    /// engine.
++    pub fn import(&mut self, number: u64, block: SealedBlock<Block>) -> Option<Result<(), String>> {
++        match self {
++            Self::Running(engine) => engine.import(number, block),
++            _ => None,
++        }
++    }
++
++    /// What the report says about the check: why it was unavailable, or why the engine gave no
++    /// verdict on some block. `None`: every block the strict checks accepted got a verdict.
++    pub fn note(&self) -> Option<String> {
++        match self {
++            Self::Unavailable(why) => Some(format!("engine tree check unavailable: {why}")),
++            Self::Running(engine) => engine.note().map(|why| format!("engine tree: {why}")),
++            Self::Off | Self::Wanted => None,
++        }
++    }
++}
++
++/// The message of a caught panic.
++pub fn panic_message(panic: Box<dyn std::any::Any + Send>) -> String {
++    panic
++        .downcast_ref::<&str>()
++        .map(|s| (*s).to_string())
++        .or_else(|| panic.downcast_ref::<String>().cloned())
++        .unwrap_or_else(|| "panic".to_string())
++}
+diff --git a/testing/ef-tests/src/cases/mod.rs b/testing/ef-tests/src/cases/mod.rs
+index cfde4ac..c920f92 100644
+--- a/testing/ef-tests/src/cases/mod.rs
++++ b/testing/ef-tests/src/cases/mod.rs
+@@ -1,3 +1,4 @@
+ //! Specific test case handler implementations.
+ 
+ pub mod blockchain_test;
++pub mod engine_import;
+-- 
+2.56.0
+

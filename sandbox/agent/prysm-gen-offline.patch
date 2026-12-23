@@ -1,0 +1,26 @@
+diff --git a/build/gen/proto.go b/build/gen/proto.go
+index a818499..ccbaa72 100644
+--- a/build/gen/proto.go
++++ b/build/gen/proto.go
+@@ -179,6 +179,10 @@ func applyGenModes(root string) error {
+ }
+ 
+ func fetchGoogleapis(dest string) (string, error) {
++	if dir := os.Getenv("PRYSM_GEN_GOOGLEAPIS"); dir != "" { // offline: the pinned googleapis protos, pre-fetched
++		return dir, nil
++	}
++
+ 	url := fmt.Sprintf("https://github.com/googleapis/googleapis/archive/%s.zip", googleapisPin)
+ 
+ 	data, err := downloadVerified(url, googleapisSHA256)
+@@ -448,6 +452,10 @@ func pluginForMode(mode, binDir, baseOpt string) (plugin, param string, err erro
+ }
+ 
+ func buildProtoPlugins(tmpRoot string) (string, error) {
++	if dir := os.Getenv("PRYSM_GEN_PLUGINS"); dir != "" { // offline: protoc-gen-go-cast + protoc-gen-go, pre-built at the pins
++		return dir, nil
++	}
++
+ 	binDir := filepath.Join(tmpRoot, "bin")
+ 	if err := os.MkdirAll(binDir, 0o750); err != nil {
+ 		return "", fmt.Errorf("mkdir all: %w", err)

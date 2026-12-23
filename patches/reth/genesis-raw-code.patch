@@ -1,0 +1,45 @@
+diff --git a/crates/storage/db-common/src/init.rs b/crates/storage/db-common/src/init.rs
+--- a/crates/storage/db-common/src/init.rs
++++ b/crates/storage/db-common/src/init.rs
+@@ -349,6 +349,14 @@
+     provider_rw.commit()?;
+ 
+     Ok(hash)
++}
++
++/// eip-bench: genesis code is stored as given, as geth does. A valid EIP-7702 delegation
++/// designator becomes delegation code; anything else is legacy code, including code that starts
++/// with the EIP-7702 magic but is not a valid designator (e.g. `0xef0101…`: unreachable on a live
++/// chain since EIP-3541, but present in some EEST fixture pre-states).
++fn genesis_bytecode(code: &alloy_primitives::Bytes) -> Result<Bytecode, core::convert::Infallible> {
++    Ok(Bytecode(<<Bytecode as core::ops::Deref>::Target>::from_stored(code.clone())))
+ }
+ 
+ /// Inserts the genesis state into the database.
+@@ -391,7 +399,7 @@
+ 
+     for (address, account) in alloc {
+         let bytecode_hash = if let Some(code) = &account.code {
+-            match Bytecode::new_raw_checked(code.clone()) {
++            match genesis_bytecode(code) {
+                 Ok(bytecode) => {
+                     let hash = bytecode.hash_slow();
+                     contracts.insert(hash, bytecode);
+@@ -1043,7 +1051,7 @@
+     seen_bytecodes: &mut B256Set,
+ ) -> Result<(), eyre::Error> {
+     let bytecode_hash = if let Some(code) = &genesis_account.code {
+-        let bytecode = Bytecode::new_raw_checked(code.clone())
++        let bytecode = genesis_bytecode(code)
+             .map_err(|e| eyre::eyre!("Invalid bytecode for {address}: {e}"))?;
+         let hash = bytecode.hash_slow();
+         if seen_bytecodes.insert(hash) {
+@@ -1148,7 +1156,7 @@
+     N: NodePrimitives,
+ {
+     let bytecode_hash = if let Some(code) = &genesis_account.code {
+-        let bytecode = Bytecode::new_raw_checked(code.clone())
++        let bytecode = genesis_bytecode(code)
+             .map_err(|e| eyre::eyre!("Invalid bytecode for {address}: {e}"))?;
+         let hash = bytecode.hash_slow();
+         if seen_bytecodes.insert(hash) {

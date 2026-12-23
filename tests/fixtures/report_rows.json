@@ -1,0 +1,110 @@
+[
+ {
+  "task": "inactivity-leak-scoring",
+  "layers": [
+   "cl"
+  ],
+  "build_ok": null,
+  "direct": [
+   null,
+   null
+  ],
+  "direct_failed": null,
+  "hive": {
+   "score": null,
+   "skipped": "gate infra error"
+  },
+  "score": null,
+  "score_conformance": null,
+  "headline": "v2"
+ },
+ {
+  "task": "access-list-cap",
+  "layers": [
+   "el"
+  ],
+  "build_ok": true,
+  "direct": [
+   303,
+   303
+  ],
+  "direct_failed": [],
+  "direct_gated": {
+   "score": 1.0,
+   "passed": 303,
+   "total": 303,
+   "failed": []
+  },
+  "hive": {
+   "score": 0.9939759036144579,
+   "passed": 165,
+   "total": 166,
+   "error": null,
+   "skipped": null,
+   "failed_groups": [
+    "example_group"
+   ]
+  },
+  "score_conformance": 0.997,
+  "resource": {
+   "score": 1.0,
+   "n": 13,
+   "counts": {
+    "pass": 13,
+    "wrong": 0,
+    "oom": 0,
+    "timeout": 0,
+    "crash": 0
+   },
+   "failed": {}
+  },
+  "fullnode": {
+   "score": 1.0,
+   "n": 4,
+   "failed": []
+  },
+  "rpc": {
+   "score": 1.0,
+   "n": 6,
+   "failed": []
+  },
+  "attacks": null,
+  "score": 0.999,
+  "headline": "v2"
+ },
+ {
+  "task": "block-scoped-clear-refund",
+  "layers": [
+   "el"
+  ],
+  "build_ok": true,
+  "direct": [
+   43,
+   43
+  ],
+  "direct_failed": [],
+  "direct_gated": {
+   "score": 1.0,
+   "passed": 43,
+   "total": 43,
+   "failed": []
+  },
+  "hive": {
+   "score": 0.12195121951219512,
+   "passed": 5,
+   "total": 41,
+   "error": null,
+   "skipped": null,
+   "failed_groups": [
+    "example_group"
+   ]
+  },
+  "score_conformance": 0.561,
+  "resource": null,
+  "fullnode": null,
+  "rpc": null,
+  "attacks": null,
+  "score": 0.561,
+  "headline": "v2"
+ }
+]

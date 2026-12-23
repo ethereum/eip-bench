@@ -1,0 +1,65 @@
+eip-bench changes to Hive for Reth (on top of patches/hive/eip-bench.patch): map HIVE_BENCHFORK_TIMESTAMP / HIVE_BENCHFORK2_TIMESTAMP to the genesis benchForkTime / benchFork2Time that the Reth BenchFork scaffold and a task's BenchFork2 scaffold (its reth-base.patch) read, and make reth.sh import a chain with a rejected block before the last one again from genesis (the combined import unwinds the whole range): the files before the reported bad block in one import, the rest block by block. The node keeps Reth's default execution path (a payload that carries a block access list runs through the BAL-driven parallel executor), as geth's and Nethermind's do. Apply to ethereum/hive e1ad81006c63555915e05a121df3e68953fa9138.
+
+diff --git a/clients/reth/mapper.jq b/clients/reth/mapper.jq
+index 5e56fcb..9ae8b0e 100644
+--- a/clients/reth/mapper.jq
++++ b/clients/reth/mapper.jq
+@@ -60,6 +60,8 @@ def to_bool:
+     "pragueTime": env.HIVE_PRAGUE_TIMESTAMP|to_int,
+     "osakaTime": env.HIVE_OSAKA_TIMESTAMP|to_int,
+     "amsterdamTime": env.HIVE_AMSTERDAM_TIMESTAMP|to_int,
++    "benchForkTime": env.HIVE_BENCHFORK_TIMESTAMP|to_int,
++    "benchFork2Time": env.HIVE_BENCHFORK2_TIMESTAMP|to_int,
+     "bogotaTime": env.HIVE_BOGOTA_TIMESTAMP|to_int,
+     "blobSchedule": {
+       "cancun": {
+diff --git a/clients/reth/reth.sh b/clients/reth/reth.sh
+index 2bf3688..5176cae 100644
+--- a/clients/reth/reth.sh
++++ b/clients/reth/reth.sh
+@@ -103,10 +103,41 @@ else
+     cat "${BLOCKS[@]:0:${#BLOCKS[@]}-1}" > "combined.rlp"
+ 
+     # Import all but the last block first
+-    $reth import $FLAGS "combined.rlp"
+-
+-    # Import the last block separately
+-    $reth import $FLAGS "${BLOCKS[-1]}"
++    # eip-bench: a block before the last one can be invalid too (a rejected block followed by a valid sibling, the
++    # chain every other client imports to the sibling). When the combined import stops on an invalid block that
++    # fails execution, the pipeline unwinds the whole range (head 0, even the valid blocks before it) and the sibling
++    # has no parent: start over from genesis and import the blocks one file at a time, as the other clients do.
++    COMBINED_LOG=$($reth import $FLAGS "combined.rlp" 2>&1)
++    COMBINED_RC=$?
++    echo "$COMBINED_LOG"
++    if [[ $COMBINED_RC -ne 0 ]] || grep -q "due to invalid block" <<<"$COMBINED_LOG"; then
++        rm -rf $DATADIR && mkdir $DATADIR && $reth init $FLAGS
++        # One reth process per file costs ~0.5-1 s each, so a long chain (anchored transactions: 131 blocks) did not
++        # start within Hive's per-test budget on a busy host. The files before the reported bad block M are imported
++        # again in ONE run: file i holds a block numbered at most i+1, so the first M-1 files cannot reach block M,
++        # and every block below M executed in the combined import. The rest go one file at a time. If that prefix
++        # import does not succeed cleanly, start over and import every file one at a time, as before.
++        BAD=$(sed -n 's/.*due to invalid block \([0-9][0-9]*\).*/\1/p' <<<"$COMBINED_LOG" | tail -n 1)
++        START=0
++        if [[ $COMBINED_RC -eq 0 && -n "$BAD" ]] && (( BAD > 1 && BAD <= ${#BLOCKS[@]} )); then
++            cat "${BLOCKS[@]:0:BAD-1}" > "prefix.rlp"
++            PREFIX_LOG=$($reth import $FLAGS "prefix.rlp" 2>&1)
++            PREFIX_RC=$?
++            echo "$PREFIX_LOG"
++            if [[ $PREFIX_RC -eq 0 ]] && ! grep -q "due to invalid block" <<<"$PREFIX_LOG"; then
++                START=$((BAD - 1))
++            else
++                rm -rf $DATADIR && mkdir $DATADIR && $reth init $FLAGS
++            fi
++        fi
++        echo "eip-bench: invalid block before the last one, importing files $((START + 1))-${#BLOCKS[@]} one by one"
++        for BLOCK in "${BLOCKS[@]:START}"; do
++            $reth import $FLAGS "$BLOCK"
++        done
++    else
++        # Import the last block separately
++        $reth import $FLAGS "${BLOCKS[-1]}"
++    fi
+ fi
+ 
+ # Hive provides a direct peer for the online sync tests.

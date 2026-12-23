@@ -1,0 +1,39 @@
+From 3064ca51bbda919a8c131afa90e84f88ae448f43 Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 15 Nov 2026 18:36:40 +0100
+Subject: [PATCH] BenchFork scaffold: EthereumHardfork::BenchFork after
+ Amsterdam
+
+---
+ crates/hardforks/src/hardfork/ethereum.rs | 8 ++++++++
+ 1 file changed, 8 insertions(+)
+
+diff --git a/crates/hardforks/src/hardfork/ethereum.rs b/crates/hardforks/src/hardfork/ethereum.rs
+index 8279eea..1444e93 100644
+--- a/crates/hardforks/src/hardfork/ethereum.rs
++++ b/crates/hardforks/src/hardfork/ethereum.rs
+@@ -65,6 +65,8 @@ hardfork!(
+         Bpo5,
+         /// Amsterdam: <https://eips.ethereum.org/EIPS/eip-7773>
+         Amsterdam,
++        /// BenchFork: the eip-bench fork after Amsterdam (Amsterdam rules, activated by timestamp).
++        BenchFork,
+         /// Bogota: <https://eips.ethereum.org/EIPS/eip-8081>
+         Bogota
+     }
+@@ -792,6 +794,12 @@ pub trait EthereumHardforks {
+         self.is_ethereum_fork_active_at_timestamp(EthereumHardfork::Amsterdam, timestamp)
+     }
+ 
++    /// Convenience method to check if [`EthereumHardfork::BenchFork`] is active at a given
++    /// timestamp.
++    fn is_bench_fork_active_at_timestamp(&self, timestamp: u64) -> bool {
++        self.is_ethereum_fork_active_at_timestamp(EthereumHardfork::BenchFork, timestamp)
++    }
++
+     /// Convenience method to check if [`EthereumHardfork::Bogota`] is active at a given
+     /// timestamp.
+     fn is_bogota_active_at_timestamp(&self, timestamp: u64) -> bool {
+-- 
+2.56.0
+

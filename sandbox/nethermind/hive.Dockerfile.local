@@ -1,0 +1,20 @@
+# Hive client Dockerfile for a candidate Nethermind (replaces clients/nethermind/Dockerfile.local in the per-attempt
+# staging dir, eip_bench.hive.build_candidate). Same as Hive's Dockerfile.git final stage, except the node comes
+# from the prebuilt candidate image (eip_bench.clients.nethermind.ensure_image).
+FROM __CAND_IMAGE__
+RUN /nethermind/nethermind --version | head -1 | sed 's/Version:[[:space:]]*\(.*\)/\1/' > /version.txt
+ADD genesis.json /genesis.json
+ADD mapper.jq /mapper.jq
+ADD mkconfig.jq /mkconfig.jq
+ADD nethermind.sh /nethermind.sh
+ADD enode.sh /hive-bin/enode.sh
+RUN chmod +x /nethermind.sh /hive-bin/enode.sh
+EXPOSE 8545 8551 30303 30303/udp
+ENV NETHERMIND_HIVECONFIG_ENABLED=true
+# engine_newPayload answers when the block is processed, as geth's and reth's do: Nethermind's own 7 s processing budget
+# (Merge.NewPayloadBlockProcessingTimeout) answers SYNCING for a block still being processed, which on a loaded scoring
+# host (a heavy block, or one queued behind the blocks of the other tests sharing the enginex client) failed valid tests
+# at random. Every client is cut by the same per-test limit (scorers.hive TEST_TIMEOUT_S) instead; 300 s = consume's
+# own JSON-RPC read timeout, so this budget never decides a verdict.
+ENV NETHERMIND_MERGECONFIG_NEWPAYLOADBLOCKPROCESSINGTIMEOUT=300000
+ENTRYPOINT ["/nethermind.sh"]

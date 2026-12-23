@@ -1,0 +1,64 @@
+eip-bench scoring-only patch for nethtest / Ethereum.Test.Base (protected path, never agent-editable). NOT a base patch:
+the Nethermind adapter (clients/nethermind.py NETHTEST_PATCHES) applies it on top of the gated tree to every nethtest it
+builds; the tree agents start from, its id pinned at attempt start and the candidate node image do not change.
+State tests: the block the state-test runner validates (BlockValidator.ValidateOrphanedBlock) has a header the runner
+builds from the test's env, which carries none of the fields a task's EIP adds to the header. A candidate whose header
+validator (rightly) requires such a field after the fork rejected that header, so the transaction never ran and every
+state test of the fork failed whatever the implementation (2026-12-09: protocol-scheduled-transactions, state 0/37 on
+every Nethermind row, MissingScheduleQueueRoot). The state-test container now resolves a header validator that accepts
+the runner's header; the transaction, body and blob checks of the client's block validator still run, and the
+transaction's validity stays the client's (geth's and revm's state-test runners validate no header either).
+
+diff --git a/src/Nethermind/Ethereum.Test.Base/GeneralStateTestBase.cs b/src/Nethermind/Ethereum.Test.Base/GeneralStateTestBase.cs
+index 2c70a26..b5cfcb3 100644
+--- a/src/Nethermind/Ethereum.Test.Base/GeneralStateTestBase.cs
++++ b/src/Nethermind/Ethereum.Test.Base/GeneralStateTestBase.cs
+@@ -28,6 +28,7 @@ using NUnit.Framework;
+ using System;
+ using System.Collections.Generic;
+ using System.Diagnostics;
++using System.Diagnostics.CodeAnalysis;
+ using System.IO;
+ 
+ namespace Ethereum.Test.Base
+@@ -89,6 +90,8 @@ namespace Ethereum.Test.Base
+                 .AddSingleton<IBlockhashProvider>(new TestBlockhashProvider())
+                 .AddSingleton(specProvider)
+                 .AddSingleton(_logManager)
++                // eip-bench: accept the header this runner builds (StateTestHeaderValidator)
++                .AddSingleton<IHeaderValidator>(StateTestHeaderValidator.Instance)
+                 .Build();
+ 
+             IMainProcessingContext mainBlockProcessingContext = container.Resolve<IMainProcessingContext>();
+@@ -257,3 +260,31 @@ namespace Ethereum.Test.Base
+         }
+     }
+ }
++
++namespace Ethereum.Test.Base
++{
++    /// <summary>
++    /// eip-bench: the header validator of the state-test path. A state test's block is the runner's own: its header is
++    /// built above from the test's env and carries none of the fields a task's EIP adds to the header, so a client
++    /// validator that (rightly) rejects a post-fork header without such a field would skip the transaction and every
++    /// state test of the fork would fail whatever the candidate. State tests have no header-level expectation (geth's and
++    /// revm's state-test runners validate no header); the transaction, body and blob checks of the block validator still
++    /// run, and the transaction's own validity is still the client's.
++    /// </summary>
++    internal sealed class StateTestHeaderValidator : IHeaderValidator
++    {
++        public static readonly StateTestHeaderValidator Instance = new();
++
++        public bool Validate(BlockHeader header, BlockHeader parent, bool isUncle, [NotNullWhen(false)] out string? error)
++        {
++            error = null;
++            return true;
++        }
++
++        public bool ValidateOrphaned(BlockHeader header, [NotNullWhen(false)] out string? error)
++        {
++            error = null;
++            return true;
++        }
++    }
++}

@@ -1,0 +1,43 @@
+--- a/testing/ef-tests/src/models.rs
++++ b/testing/ef-tests/src/models.rs
+@@ -239,22 +239,28 @@
+ 
+         let mut storage_cursor = tx.cursor_dup_read::<tables::PlainStorageState>()?;
+         for (slot, value) in &self.storage {
+-            if let Some(entry) = storage_cursor.seek_by_key_subkey(address, B256::from(*slot))? {
+-                if U256::from_be_bytes(entry.key.0) == *slot {
+-                    assert_equal(
+-                        *value,
+-                        entry.value,
+-                        &format!("Storage for slot {slot:?} does not match"),
+-                    )?;
+-                } else {
++            // eip-bench: a slot listed with value zero is a slot that holds zero, and Reth keeps no
++            // zero-valued slot (writing zero deletes the entry; into_genesis_state above drops zero
++            // slots of the pre-state the same way). Such a slot therefore matches when it is absent,
++            // as geth's and Nethermind's post-state checks read an absent slot as zero; a slot that is
++            // present must still hold the expected value. Before, an explicit zero in a fixture's
++            // postState failed on Reth whatever the client did ("Slot 5 is missing from the
++            // database. Expected 0": parallel-execution-waves storage_waw_conflict, every Reth row).
++            let stored = storage_cursor
++                .seek_by_key_subkey(address, B256::from(*slot))?
++                .filter(|entry| U256::from_be_bytes(entry.key.0) == *slot);
++            match stored {
++                Some(entry) => assert_equal(
++                    *value,
++                    entry.value,
++                    &format!("Storage for slot {slot:?} does not match"),
++                )?,
++                None if value.is_zero() => {}
++                None => {
+                     return Err(Error::Assertion(format!(
+                         "Slot {slot:?} is missing from the database. Expected {value:?}"
+                     )))
+                 }
+-            } else {
+-                return Err(Error::Assertion(format!(
+-                    "Slot {slot:?} is missing from the database. Expected {value:?}"
+-                )))
+             }
+         }
+ 

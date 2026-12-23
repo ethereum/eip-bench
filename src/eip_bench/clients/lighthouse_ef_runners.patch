@@ -1,0 +1,983 @@
+diff --git a/testing/ef_tests/src/cases/fork_choice.rs b/testing/ef_tests/src/cases/fork_choice.rs
+index 5d825e6..338019a 100644
+--- a/testing/ef_tests/src/cases/fork_choice.rs
++++ b/testing/ef_tests/src/cases/fork_choice.rs
+@@ -1,4 +1,6 @@
+-use super::common::{load_config, testing_spec_with_config};
++use super::common::{
++    is_list_limit_error, list_limit_rejects, load_config, testing_spec_with_config,
++};
+ use super::*;
+ use crate::decode::{ssz_decode_file, ssz_decode_file_with, ssz_decode_state, yaml_decode_file};
+ use ::fork_choice::{
+@@ -11,7 +13,9 @@ use beacon_chain::data_column_verification::GossipVerifiedDataColumn;
+ use beacon_chain::{
+     AvailabilityProcessingStatus, BeaconChainTypes, CachedHead, ChainConfig, NotifyExecutionLayer,
+     PayloadVerificationStatus,
+-    attestation_verification::VerifiedAttestation,
++    attestation_verification::{
++        VerifiedAttestation, obtain_indexed_attestation_and_committees_per_slot,
++    },
+     blob_verification::KzgVerifiedBlob,
+     custody_context::NodeCustodyType,
+     test_utils::{BeaconChainHarness, EphemeralHarnessType},
+@@ -44,6 +48,7 @@ use types::{
+     IndexedPayloadAttestation, KzgProof, PayloadAttestationMessage, ProposerPreparationData,
+     SignedBeaconBlock, SignedExecutionPayloadEnvelope, Slot, Uint256,
+ };
++use types::Epoch;
+ 
+ // When set to true, cache any states fetched from the db.
+ pub const CACHE_STATE_IN_TESTS: bool = true;
+@@ -80,7 +85,7 @@ pub struct PayloadVoteCheck {
+     votes: Vec<Option<bool>>,
+ }
+ 
+-#[derive(Debug, Clone, Deserialize)]
++#[derive(Debug, Clone, Default, Deserialize)]
+ #[serde(deny_unknown_fields)]
+ pub struct Checks {
+     head: Option<Head>,
+@@ -106,6 +111,10 @@ pub struct Checks {
+     payload_timeliness_vote: Option<PayloadVoteCheck>,
+     payload_data_availability_vote: Option<PayloadVoteCheck>,
+     viable_for_head_roots_and_weights: Option<Vec<RootAndWeight>>,
++    // eip-bench: task checks of a root the node's Beacon API serves as a block id
++    // (`GET /eth/v1/beacon/headers/{block_id}`): `confirmed`, `fast_confirmed`.
++    confirmed_head_root: Option<Hash256>,
++    fast_confirmed_root: Option<Hash256>,
+ }
+ 
+ #[derive(Debug, Clone, Deserialize)]
+@@ -187,6 +196,9 @@ pub enum Step<
+     },
+     OnExecutionPayload {
+         execution_payload: TExecutionPayload,
++        // eip-bench: optional, default `true` (consensus-specs' fork choice format; Prysm's runner
++        // reads a step without it as valid). Upstream requires it.
++        #[serde(default = "default_true")]
+         valid: bool,
+     },
+     PayloadAttestationMessage {
+@@ -208,12 +220,67 @@ pub struct Meta {
+     // ignore it: the value is always `1` (BLS required), which matches our default behaviour.
+     #[serde(default, rename(deserialize = "bls_setting"))]
+     _bls_setting: Option<u8>,
++    // eip-bench: the epoch at which a BenchFork vector upgrades from Gloas (pyspec `with_benchfork_at_epoch`).
++    #[serde(default)]
++    fork_epoch: Option<u64>,
++}
++
++/// eip-bench: the `fork_epoch` of a BenchFork vector's `meta.yaml`, if it has one.
++fn vector_fork_epoch(path: &Path, fork_name: ForkName) -> Result<Option<Epoch>, Error> {
++    let meta_path = path.join("meta.yaml");
++    if fork_name != ForkName::BenchFork || !meta_path.exists() {
++        return Ok(None);
++    }
++    let meta: Meta = yaml_decode_file(&meta_path)?;
++    Ok(meta.fork_epoch.map(Epoch::new))
++}
++
++/// eip-bench: whether a decoding error of a block or envelope a step expects to be invalid is its rejection: a
++/// signature that is not a valid BLS point (upstream's `InvalidBLSInput`; Prysm keeps the bytes and rejects the
++/// signature when it verifies it), or (EF_TESTS_LIST_LIMIT) a list over the compiled-in maximum.
++fn decoding_rejects(e: &Error) -> bool {
++    matches!(e, Error::InvalidBLSInput(_)) || (list_limit_rejects() && is_list_limit_error(e))
++}
++
++/// eip-bench: whether the client's genesis block for the case's anchor state (state_processing's
++/// `genesis_block` with the state's root, as the beacon chain builder derives it) is the vector's
++/// anchor block.
++fn genesis_block_is_anchor<E: EthSpec>(case: &ForkChoiceTest<E>, spec: &ChainSpec) -> bool {
++    let mut state = case.anchor_state.clone();
++    let Ok(state_root) = state.update_tree_hash_cache() else {
++        return true;
++    };
++    match state_processing::genesis::genesis_block(&state, spec) {
++        Ok(mut block) => {
++            *block.state_root_mut() = state_root;
++            block.canonical_root() == case.anchor_block.canonical_root()
++        }
++        // upstream's path, which reports the client's own error
++        Err(_) => true,
++    }
++}
++
++/// eip-bench: the spec a fork choice case runs with. A BenchFork vector with a `fork_epoch` starts in
++/// Gloas and upgrades to BenchFork at that epoch, as Prysm's runner schedules it; every other case (and
++/// upstream) runs the handler's fork from genesis.
++fn fork_choice_spec<E: EthSpec>(
++    fork_name: ForkName,
++    config: Option<&types::Config>,
++    fork_epoch: Option<Epoch>,
++) -> Result<ChainSpec, Error> {
++    let mut spec = testing_spec_with_config::<E>(fork_name, config)?;
++    if fork_epoch.is_some() {
++        spec.benchfork_fork_epoch = fork_epoch;
++    }
++    Ok(spec)
+ }
+ 
+ #[derive(Debug)]
+ pub struct ForkChoiceTest<E: EthSpec> {
+     pub description: String,
+     pub config: Option<types::Config>,
++    /// eip-bench: BenchFork's epoch from the vector's `meta.yaml`, when it has one.
++    pub fork_epoch: Option<Epoch>,
+     /// True when the case comes from the `fast_confirmation` runner.
+     pub fast_confirmation: bool,
+     pub anchor_state: BeaconState<E>,
+@@ -246,7 +313,10 @@ impl<E: EthSpec> LoadCase for ForkChoiceTest<E> {
+             .iter()
+             .any(|component| component == "fast_confirmation");
+         let config = load_config(path)?;
+-        let spec = &testing_spec_with_config::<E>(fork_name, config.as_ref())?;
++        // eip-bench: read before anything is decoded, since the anchor state and the blocks decode by
++        // slot against the fork schedule.
++        let fork_epoch = vector_fork_epoch(path, fork_name)?;
++        let spec = &fork_choice_spec::<E>(fork_name, config.as_ref(), fork_epoch)?;
+ 
+         #[allow(clippy::type_complexity)]
+         let steps: Vec<
+@@ -271,9 +341,22 @@ impl<E: EthSpec> LoadCase for ForkChoiceTest<E> {
+                     valid,
+                 } => {
+                     let block =
+-                        ssz_decode_file_with(&path.join(format!("{block}.ssz_snappy")), |bytes| {
++                        match ssz_decode_file_with(&path.join(format!("{block}.ssz_snappy")), |bytes| {
+                             SignedBeaconBlock::from_ssz_bytes(bytes, spec)
+-                        })?;
++                        }) {
++                            Ok(block) => block,
++                            // eip-bench: a block the step expects to be invalid, rejected at decoding for a
++                            // signature that is not a valid BLS point (Prysm rejects it when it verifies the
++                            // signature) or (EF_TESTS_LIST_LIMIT) for a list over the compiled-in maximum, is a
++                            // rejection: it is never imported (a no-op step), as in Prysm's runner
++                            // (spectest-listlimit).
++                            Err(e) if !valid && decoding_rejects(&e) => {
++                                return Ok(Step::Checks {
++                                    checks: Box::default(),
++                                });
++                            }
++                            Err(e) => return Err(e),
++                        };
+                     let blobs = blobs
+                         .map(|blobs| ssz_decode_file(&path.join(format!("{blobs}.ssz_snappy"))))
+                         .transpose()?;
+@@ -382,7 +465,19 @@ impl<E: EthSpec> LoadCase for ForkChoiceTest<E> {
+                     valid,
+                 } => {
+                     let envelope =
+-                        ssz_decode_file(&path.join(format!("{execution_payload}.ssz_snappy")))?;
++                        match ssz_decode_file(&path.join(format!("{execution_payload}.ssz_snappy"))) {
++                            Ok(envelope) => envelope,
++                            // eip-bench: an envelope the step expects to be invalid, rejected at decoding
++                            // for a signature that is not a valid BLS point or (EF_TESTS_LIST_LIMIT) for a list
++                            // over the compiled-in maximum, is a rejection (a no-op step), as in Prysm's runner
++                            // (spectest-listlimit).
++                            Err(e) if !valid && decoding_rejects(&e) => {
++                                return Ok(Step::Checks {
++                                    checks: Box::default(),
++                                });
++                            }
++                            Err(e) => return Err(e),
++                        };
+                     Ok(Step::OnExecutionPayload {
+                         execution_payload: envelope,
+                         valid,
+@@ -422,6 +517,7 @@ impl<E: EthSpec> LoadCase for ForkChoiceTest<E> {
+         Ok(Self {
+             description,
+             config,
++            fork_epoch,
+             fast_confirmation,
+             anchor_state,
+             anchor_block,
+@@ -455,7 +551,7 @@ impl<E: EthSpec> Case for ForkChoiceTest<E> {
+             return Err(Error::SkippedKnownFailure);
+         }
+ 
+-        let spec = testing_spec_with_config::<E>(fork_name, self.config.as_ref())?;
++        let spec = fork_choice_spec::<E>(fork_name, self.config.as_ref(), self.fork_epoch)?;
+         let tester = Tester::new(self, spec)?;
+ 
+         for step in &self.steps {
+@@ -532,6 +628,8 @@ impl<E: EthSpec> Case for ForkChoiceTest<E> {
+                         payload_timeliness_vote,
+                         payload_data_availability_vote,
+                         viable_for_head_roots_and_weights,
++                        confirmed_head_root,
++                        fast_confirmed_root,
+                     } = checks.as_ref();
+ 
+                     if let Some(expected_head) = head {
+@@ -615,6 +713,28 @@ impl<E: EthSpec> Case for ForkChoiceTest<E> {
+                     if let Some(expected) = viable_for_head_roots_and_weights {
+                         tester.check_viable_for_head_roots_and_weights(expected)?;
+                     }
++
++                    if let Some(expected) = confirmed_head_root {
++                        tester.check_beacon_api_root(
++                            "confirmed_head_root",
++                            &[("/eth/v1/beacon/headers/confirmed", "/data/root")],
++                            *expected,
++                        )?;
++                    }
++
++                    if let Some(expected) = fast_confirmed_root {
++                        tester.check_beacon_api_root(
++                            "fast_confirmed_root",
++                            &[
++                                ("/eth/v1/beacon/headers/fast_confirmed", "/data/root"),
++                                (
++                                    "/eth/v1/beacon/states/head/finality_checkpoints",
++                                    "/data/fast_confirmed_root",
++                                ),
++                            ],
++                            *expected,
++                        )?;
++                    }
+                 }
+ 
+                 Step::MaybeValidBlockAndColumns {
+@@ -656,6 +776,9 @@ struct Tester<E: EthSpec> {
+     /// on-disk store because abandoned blocks are pruned as well. So instead we keep track
+     /// of those blocks here.
+     imported_blocks: RefCell<HashSet<Hash256>>,
++    /// eip-bench: the candidate's HTTP API server on this case's chain (`beacon_api`): its
++    /// address, and what keeps it serving.
++    beacon_api: RefCell<Option<(std::net::SocketAddr, Box<dyn std::any::Any>)>>,
+ }
+ 
+ impl<E: EthSpec> Tester<E> {
+@@ -675,15 +798,33 @@ impl<E: EthSpec> Tester<E> {
+             ));
+         }
+ 
+-        let harness = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
++        // eip-bench (EF_TESTS_FORKS set): the chain starts from the vector's anchor block whenever the
++        // client's own genesis block for the anchor state is another block, as Prysm's runner always
++        // starts from it. Vectors generated before pyspec's post-Gloas genesis helper copied
++        // `state.latest_execution_payload_bid` into the genesis body carry an empty genesis bid, which
++        // a `genesis_block` that copies the bid (upstream's Gloas rule, the BenchFork scaffold's) never
++        // derives: fork choice anchored on the state's `latest_block_header` root, a block the store
++        // did not have, and every case failed in setup ("Head block not found in store").
++        let from_anchor_block =
++            std::env::var_os("EF_TESTS_FORKS").is_some() && !genesis_block_is_anchor(case, &spec);
++        let builder = BeaconChainHarness::<EphemeralHarnessType<E>>::builder(E::default())
+             .spec(spec.clone())
+             .keypairs(vec![])
+             .chain_config(ChainConfig {
+                 archive: true,
+                 fast_confirmation: FastConfirmationMode::Enabled,
+                 ..ChainConfig::default()
+-            })
+-            .genesis_state_ephemeral_store(case.anchor_state.clone())
++            });
++        let builder = if from_anchor_block {
++            builder.initial_state_ephemeral_store(
++                case.anchor_state.clone(),
++                SignedBeaconBlock::from_block(case.anchor_block.clone(), bls::Signature::empty()),
++                None,
++            )
++        } else {
++            builder.genesis_state_ephemeral_store(case.anchor_state.clone())
++        };
++        let harness = builder
+             .mock_execution_layer()
+             .recalculate_fork_times_with_genesis(0)
+             .node_custody_type(NodeCustodyType::Supernode)
+@@ -740,6 +881,7 @@ impl<E: EthSpec> Tester<E> {
+             harness,
+             spec,
+             imported_blocks: RefCell::new(HashSet::new()),
++            beacon_api: RefCell::new(None),
+         })
+     }
+ 
+@@ -767,6 +909,102 @@ impl<E: EthSpec> Tester<E> {
+         Ok(self.harness.chain.canonical_head.cached_head())
+     }
+ 
++    /// eip-bench: a task's check of a root the node's Beacon API serves, read after fork choice
++    /// updates the head, as the tasks' Prysm runner overlays read it from the node's Beacon API
++    /// handlers (<task>/verifiers/cl_overlay.patch): `sources` are (path, JSON pointer) in the
++    /// overlay's order, and the first that answers 200 with a root is the one compared. The
++    /// requests go to the candidate's own HTTP API server (`beacon_api`), so the check sees what
++    /// the node serves at that path, however the candidate routes it (a block id its
++    /// `GET /eth/v1/beacon/headers/{block_id}` handler resolves, or a route of its own). A node
++    /// that serves none of them fails the check.
++    pub fn check_beacon_api_root(
++        &self,
++        check: &str,
++        sources: &[(&str, &str)],
++        expected: Hash256,
++    ) -> Result<(), Error> {
++        self.find_head()?;
++        let mut tried = vec![];
++        for (path, pointer) in sources {
++            match self.beacon_api_get(path) {
++                Ok((200, body)) => {
++                    let root = serde_json::from_str::<serde_json::Value>(&body)
++                        .ok()
++                        .and_then(|v| v.pointer(pointer).cloned())
++                        .and_then(|v| serde_json::from_value::<Hash256>(v).ok());
++                    match root {
++                        Some(root) => return check_equal(check, root, expected),
++                        None => tried.push(format!(
++                            "GET {path}: 200 without a root at {pointer}: {}",
++                            truncated(&body)
++                        )),
++                    }
++                }
++                Ok((status, body)) => {
++                    tried.push(format!("GET {path}: {status} {}", truncated(&body)))
++                }
++                Err(e) => tried.push(format!("GET {path}: {e}")),
++            }
++        }
++        Err(Error::NotEqual(format!(
++            "{check} check failed: the Beacon API serves no root: {}",
++            tried.join("; ")
++        )))
++    }
++
++    /// eip-bench: the candidate's own Beacon API: its HTTP API server on this case's chain, on
++    /// loopback (http_api's `create_api_server`, the server Lighthouse's HTTP API tests run),
++    /// started on the first check that reads it and kept for the case.
++    fn beacon_api(&self) -> Result<std::net::SocketAddr, Error> {
++        if let Some((addr, _)) = self.beacon_api.borrow().as_ref() {
++            return Ok(*addr);
++        }
++        let chain = self.harness.chain.clone();
++        let runtime = &self.harness.runtime;
++        let (addr, keep) = self.block_on_dangerous(async move {
++            let server = http_api::test_utils::create_api_server(chain, runtime).await;
++            tokio::spawn(server.server);
++            let keep: Box<dyn std::any::Any> = Box::new((server.ctx, server.network_rx));
++            (server.listening_socket, keep)
++        })?;
++        *self.beacon_api.borrow_mut() = Some((addr, keep));
++        Ok(addr)
++    }
++
++    /// eip-bench: `GET path` on the candidate's Beacon API (`beacon_api`) -> (status, body).
++    /// HTTP/1.0: the response is not chunked and ends when the server closes the connection.
++    fn beacon_api_get(&self, path: &str) -> Result<(u16, String), String> {
++        use std::io::{Read, Write};
++        let addr = self
++            .beacon_api()
++            .map_err(|e| format!("the Beacon API server did not start: {e:?}"))?;
++        let mut stream = std::net::TcpStream::connect_timeout(&addr, Duration::from_secs(10))
++            .map_err(|e| format!("connect {addr}: {e}"))?;
++        stream
++            .set_read_timeout(Some(Duration::from_secs(60)))
++            .and_then(|_| stream.set_write_timeout(Some(Duration::from_secs(10))))
++            .map_err(|e| format!("socket: {e}"))?;
++        write!(
++            stream,
++            "GET {path} HTTP/1.0\r\nHost: {addr}\r\nAccept: application/json\r\n\r\n"
++        )
++        .map_err(|e| format!("request: {e}"))?;
++        let mut raw = vec![];
++        stream
++            .read_to_end(&mut raw)
++            .map_err(|e| format!("response: {e}"))?;
++        let raw = String::from_utf8_lossy(&raw);
++        let (head, body) = raw
++            .split_once("\r\n\r\n")
++            .ok_or_else(|| format!("malformed response {:?}", truncated(&raw)))?;
++        let status = head
++            .split_whitespace()
++            .nth(1)
++            .and_then(|s| s.parse().ok())
++            .ok_or_else(|| format!("malformed status line {:?}", truncated(head)))?;
++        Ok((status, body.to_string()))
++    }
++
+     pub fn set_tick(&self, tick: u64) {
+         self.harness
+             .chain
+@@ -955,7 +1193,10 @@ impl<E: EthSpec> Tester<E> {
+             self.imported_blocks.borrow_mut().insert(block_root);
+         }
+         // Only assert valid blocks import; blob-DA failure cases are expected to import now.
+-        if valid && !success {
++        // eip-bench (EF_TESTS_FORKS set): a block the vector expects to be invalid must not import
++        // either, as Prysm's runner requires (the hidden vectors carry no blobs).
++        let invalid_imported = !valid && success && std::env::var_os("EF_TESTS_FORKS").is_some();
++        if (valid && !success) || invalid_imported {
+             return Err(Error::DidntFail(format!(
+                 "block with root {} was valid={} whilst test expects valid={}. result: {:?}",
+                 block_root, success, valid, result
+@@ -1039,14 +1280,38 @@ impl<E: EthSpec> Tester<E> {
+     }
+ 
+     pub fn process_attestation(&self, attestation: &Attestation<E>) -> Result<(), Error> {
+-        let indexed_attestation = self
+-            .indexed_attestation_from_target_state(attestation)?
+-            .ok_or_else(|| {
+-                Error::InternalError(format!(
+-                    "attestation target block {:?} unknown or could not be indexed from target state",
+-                    attestation.data().target.root
+-                ))
+-            })?;
++        let data = attestation.data();
++        // eip-bench (EF_TESTS_FORKS set): upstream indexes the attestation itself, from its target
++        // checkpoint state read as an epoch checkpoint: the target block's state advanced to the
++        // start of `target.epoch`. That is the state for a target in the epoch of `data.slot`, which
++        // fork choice requires up to Gloas. A fork whose attestations carry another target (a slot
++        // checkpoint: `target.epoch` is a slot) gets a state advanced `target.epoch` epochs, whose
++        // committee caches no longer cover `data.slot`, so no candidate's attestation could be
++        // indexed ("unknown or could not be indexed from target state"). Such an attestation is
++        // indexed by the candidate's own attestation committee lookup, the one its node runs for
++        // gossip and API attestations (the shuffling of `data.slot`'s epoch on the target block's
++        // chain), as Prysm's runner hands every attestation to the client's own `OnAttestation`.
++        // Fork choice then validates it as before.
++        let indexed_attestation = if std::env::var_os("EF_TESTS_FORKS").is_some()
++            && data.target.epoch != data.slot.epoch(E::slots_per_epoch())
++        {
++            obtain_indexed_attestation_and_committees_per_slot(
++                &self.harness.chain,
++                attestation.to_ref(),
++            )
++            .map(|(indexed_attestation, _)| indexed_attestation)
++            .map_err(|e| {
++                Error::InternalError(format!("attestation indexing failed with {e:?}"))
++            })?
++        } else {
++            self.indexed_attestation_from_target_state(attestation)?
++                .ok_or_else(|| {
++                    Error::InternalError(format!(
++                        "attestation target block {:?} unknown or could not be indexed from target state",
++                        attestation.data().target.root
++                    ))
++                })?
++        };
+         let verified_attestation: ManuallyVerifiedAttestation<EphemeralHarnessType<E>> =
+             ManuallyVerifiedAttestation {
+                 attestation,
+@@ -1276,7 +1541,11 @@ impl<E: EthSpec> Tester<E> {
+         // for envelopes the test expects to be valid. Invalid envelopes are left
+         // unconfigured so the mock EE's default (SYNCING) rejects them.
+         let el = self.harness.mock_execution_layer.as_ref().unwrap();
+-        if valid {
++        // eip-bench (EF_TESTS_FORKS set): the EL accepts every payload, like pyspec's execution engine stub, so an
++        // envelope the vector expects to be invalid must be rejected by the consensus checks themselves. Upstream
++        // derives the mock EL's verdict from the vector's own `valid` flag, which credits a client that does not
++        // implement a task's envelope rule.
++        if valid || std::env::var_os("EF_TESTS_FORKS").is_some() {
+             el.server.set_new_payload_status(
+                 block_hash,
+                 PayloadStatusV1 {
+@@ -1812,6 +2081,11 @@ fn check_equal<T: Debug + PartialEq>(check: &str, result: T, expected: T) -> Res
+     }
+ }
+ 
++/// eip-bench: at most the first 200 characters of `s`, for error messages.
++fn truncated(s: &str) -> String {
++    s.chars().take(200).collect()
++}
++
+ /// An attestation that is not verified in the `BeaconChain` sense, but verified-enough for these
+ /// tests.
+ ///
+diff --git a/testing/ef_tests/src/cases/operations.rs b/testing/ef_tests/src/cases/operations.rs
+index 27133b0..9d293f8 100644
+--- a/testing/ef_tests/src/cases/operations.rs
++++ b/testing/ef_tests/src/cases/operations.rs
+@@ -600,6 +600,10 @@ impl<E: EthSpec> Operation<E> for ParentExecutionPayloadBlock<E> {
+         spec: &ChainSpec,
+         _: &Operations<E, Self>,
+     ) -> Result<(), BlockProcessingError> {
++        // eip-bench: the parent's withdrawal / consolidation requests look validators up in the pubkey
++        // cache, which a node always has built; without it every such request is silently skipped
++        // (the withdrawal_request / consolidation_request handlers above build it the same way).
++        state.update_pubkey_cache()?;
+         process_parent_execution_payload(state, self.block.to_ref(), spec)
+     }
+ }
+diff --git a/testing/ef_tests/src/results.rs b/testing/ef_tests/src/results.rs
+index 81f5914..d94c39c 100644
+--- a/testing/ef_tests/src/results.rs
++++ b/testing/ef_tests/src/results.rs
+@@ -12,7 +12,15 @@ pub fn assert_tests_pass(handler_name: &str, path: &Path, results: &[CaseResult]
+                 Some(_) => "FAIL",
+             };
+             println!("EF-CASE {verdict} {}", case.path.display());
++            if let Some(e) = case.result.as_ref().err().filter(|_| verdict == "FAIL") {
++                let msg: String = format!("{e:?}").chars().take(400).collect();
++                println!("EF-ERR {} {}", case.path.display(), msg.replace('\n', " "));
++            }
+         }
++        // eip-bench: the per-case lines are the verdicts. No panic on a failed case, so the other handlers a
++        // test fn runs after this one (rewards: basic, leak, random; ssz_static groups; task handler loops)
++        // still run and report.
++        return;
+     }
+     let (failed, skipped_bls, skipped_known_failures) = categorize_results(results);
+ 
+diff --git a/testing/ef_tests/tests/tests.rs b/testing/ef_tests/tests/tests.rs
+index 3e7558d..512dee4 100644
+--- a/testing/ef_tests/tests/tests.rs
++++ b/testing/ef_tests/tests/tests.rs
+@@ -995,3 +995,62 @@ fn gossip_sync_committee_contribution_and_proof() {
+     GossipValidationHandler::<Spec>::latest_stable("gossip_sync_committee_contribution_and_proof")
+         .run();
+ }
++
++// eip-bench: task-specific handler directories under `<preset>/benchfork/<runner>/` (fork_choice
++// handlers named after the task, e.g. `gf_x10_payload_tx_bytes_cap`; rewards handlers such as
++// `correlated`, `curve`, `scaled`) run with the standard runner of their kind. Only with
++// `EF_TESTS_FORKS` set (the eip-bench scorer): the directories exist for BenchFork alone.
++fn eip_bench_extra_handlers(runner_dir: std::path::PathBuf, standard: &[&str]) -> Vec<String> {
++    if std::env::var_os("EF_TESTS_FORKS").is_none() {
++        return vec![];
++    }
++    let Some(dir) = runner_dir.parent() else {
++        return vec![];
++    };
++    let mut names: Vec<String> = std::fs::read_dir(dir)
++        .map(|rd| {
++            rd.filter_map(|e| e.ok())
++                .filter(|e| e.path().is_dir())
++                .filter_map(|e| e.file_name().into_string().ok())
++                .filter(|n| !standard.contains(&n.as_str()))
++                .collect()
++        })
++        .unwrap_or_default();
++    names.sort();
++    names
++}
++
++#[test]
++fn eip_bench_fork_choice_task_handlers() {
++    let standard = [
++        "get_head",
++        "on_attestation",
++        "on_block",
++        "ex_ante",
++        "reorg",
++        "withholding",
++        "get_proposer_head",
++        "deposit_with_reorg",
++        "on_merge_block",
++        "on_execution_payload_envelope",
++        "get_parent_payload_status",
++        "on_payload_attestation_message",
++        "payload_timeliness",
++        "payload_data_availability",
++        "should_apply_proposer_boost",
++        "filter_node_tree_variants",
++    ];
++    let probe = ForkChoiceHandler::<Spec>::new("get_head").handler_path("benchfork");
++    for name in eip_bench_extra_handlers(probe, &standard) {
++        ForkChoiceHandler::<Spec>::new(&name).run();
++    }
++}
++
++#[test]
++fn eip_bench_rewards_task_handlers() {
++    let standard = ["basic", "leak", "random", "inactivity_scores"];
++    let probe = RewardsHandler::<Spec>::new("basic").handler_path("benchfork");
++    for name in eip_bench_extra_handlers(probe, &standard) {
++        RewardsHandler::<Spec>::new(Box::leak(name.into_boxed_str())).run();
++    }
++}
+diff --git a/testing/ef_tests/src/cases/sanity_blocks.rs b/testing/ef_tests/src/cases/sanity_blocks.rs
+index eac12c2..a19bb9f 100644
+--- a/testing/ef_tests/src/cases/sanity_blocks.rs
++++ b/testing/ef_tests/src/cases/sanity_blocks.rs
+@@ -1,4 +1,7 @@
+-use super::common::{load_config, testing_spec_with_config};
++use super::common::{
++    cover_effective_balances, is_list_limit_error, list_limit_rejects, load_config,
++    testing_spec_with_config,
++};
+ use super::*;
+ use crate::bls_setting::BlsSetting;
+ use crate::case_result::{compare_beacon_state_results_without_caches, compare_result};
+@@ -27,6 +30,48 @@ pub struct SanityBlocks<E: EthSpec> {
+     pub post: Option<BeaconState<E>>,
+ }
+ 
++/// eip-bench: a vector that exists to carry a list longer than its spec maximum, by the generators' naming
++/// (Prysm's `utils.IsOverCapVector`).
++fn is_over_cap_vector(path: &Path) -> bool {
++    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
++    name.contains("too_many") || name.contains("over_limit")
++}
++
++/// eip-bench: every block of every vector with a post state in `case`'s suite decodes (checked once per suite),
++/// so the client's decoder is shown to decode the suite's blocks (Prysm's `decodesValidBlocks`).
++fn suite_decodes_valid_blocks<E: EthSpec>(case: &Path, spec: &ChainSpec) -> bool {
++    use std::collections::HashMap;
++    use std::sync::{Mutex, OnceLock};
++    static DECODES: OnceLock<Mutex<HashMap<PathBuf, bool>>> = OnceLock::new();
++    let Some(suite) = case.parent() else {
++        return false;
++    };
++    let cache = DECODES.get_or_init(Default::default);
++    if let Some(&known) = cache.lock().unwrap().get(suite) {
++        return known;
++    }
++    let decodes = std::fs::read_dir(suite)
++        .map(|entries| {
++            entries
++                .filter_map(|e| e.ok().map(|e| e.path()))
++                .filter(|vector| vector.join("post.ssz_snappy").is_file())
++                .all(|vector| {
++                    let Ok(meta) = yaml_decode_file::<Metadata>(&vector.join("meta.yaml")) else {
++                        return false;
++                    };
++                    (0..meta.blocks_count).all(|i| {
++                        ssz_decode_file_with(&vector.join(format!("blocks_{i}.ssz_snappy")), |bytes| {
++                            SignedBeaconBlock::<E>::from_ssz_bytes(bytes, spec)
++                        })
++                        .is_ok()
++                    })
++                })
++        })
++        .unwrap_or(false);
++    cache.lock().unwrap().insert(suite.to_path_buf(), decodes);
++    decodes
++}
++
+ impl<E: EthSpec> LoadCase for SanityBlocks<E> {
+     fn load_from_dir(path: &Path, fork_name: ForkName) -> Result<Self, Error> {
+         let config = load_config(path)?;
+@@ -41,7 +86,33 @@ impl<E: EthSpec> LoadCase for SanityBlocks<E> {
+                 })
+             })
+             // Read every fixture even if an earlier block fails to decode.
+-            .collect();
++            .collect::<Vec<_>>();
++        // eip-bench: a block the candidate cannot decode fails the vector, also when the vector expects the block to
++        // be rejected (its rejection must come from the state transition, not from a missing type). Except:
++        // - a BLS signature (or public key) that is not a valid point (upstream's `InvalidBLSInput`), when every
++        //   block of the suite's vectors with a post state decodes: Lighthouse's `Signature` decodes the point, so
++        //   such a block is rejected at decoding, where Prysm (which keeps the bytes) rejects it when it verifies
++        //   the signature. A rejection on both clients, of the same invalid signature;
++        // - where Prysm's whole-chain runners take a decoding rejection as the rejection (spectest-listlimit; the
++        //   scorer sets EF_TESTS_LIST_LIMIT there): a list over the compiled-in maximum, or any decoding error of
++        //   the last block of an over-cap vector (`*too_many*`, `*over_limit*`) when every block of the suite's
++        //   vectors with a post state decodes.
++        // Then the first undecodable block is the rejection (upstream's own reading below).
++        if std::env::var_os("EF_TESTS_REPORT_CASES").is_some() {
++            if let Some((i, Err(e))) = blocks.iter().enumerate().find(|(_, b)| b.is_err()) {
++                let bls_rejection = matches!(e, Error::InvalidBLSInput(_))
++                    && suite_decodes_valid_blocks::<E>(path, spec);
++                let rejection = bls_rejection
++                    || (list_limit_rejects()
++                        && (is_list_limit_error(e)
++                            || (i + 1 == metadata.blocks_count
++                                && is_over_cap_vector(path)
++                                && suite_decodes_valid_blocks::<E>(path, spec))));
++                if !rejection {
++                    return Err(Error::FailedToParseTest(format!("block does not decode: {e:?}")));
++                }
++            }
++        }
+         let post_file = path.join("post.ssz_snappy");
+         let post = if post_file.is_file() {
+             Some(ssz_decode_state(&post_file, spec)?)
+@@ -98,6 +169,9 @@ impl<E: EthSpec> Case for SanityBlocks<E> {
+             .try_for_each(|signed_block| {
+                 let block = signed_block.message();
+                 while bulk_state.slot() < block.slot() {
++                    // eip-bench: effective balances above the fork's maximum.
++                    cover_effective_balances(&mut bulk_state, spec);
++                    cover_effective_balances(&mut indiv_state, spec);
+                     per_slot_processing(
+                         &mut bulk_state,
+                         None,
+@@ -122,6 +196,9 @@ impl<E: EthSpec> Case for SanityBlocks<E> {
+                     .build_committee_cache(RelativeEpoch::Current, spec)
+                     .unwrap();
+ 
++                cover_effective_balances(&mut bulk_state, spec);
++                cover_effective_balances(&mut indiv_state, spec);
++
+                 let mut ctxt = ConsensusContext::new(indiv_state.slot());
+                 per_block_processing(
+                     &mut indiv_state,
+diff --git a/testing/ef_tests/src/cases/common.rs b/testing/ef_tests/src/cases/common.rs
+index d94ee70..ecf5715 100644
+--- a/testing/ef_tests/src/cases/common.rs
++++ b/testing/ef_tests/src/cases/common.rs
+@@ -1,19 +1,70 @@
+ use crate::decode::yaml_decode_file;
+ use crate::{Error, testing_spec};
+ use ssz::Encode;
++use state_processing::epoch_cache::{initialize_epoch_cache, is_epoch_cache_initialized};
+ use std::fmt::Debug;
+ use std::path::Path;
+-use types::{ChainSpec, Config, EthSpec, ForkName};
++use types::{BeaconState, ChainSpec, Config, EpochCache, EthSpec, ForkName};
+ 
+ pub(super) fn load_config(path: &Path) -> Result<Option<Config>, Error> {
+     let config_path = path.join("config.yaml");
+-    if config_path.is_file() {
++    // eip-bench (EF_TESTS_FORKS set): a vector's config.yaml is not applied, as Prysm's runners do not
++    // apply it. It schedules every fork at genesis like the runner's own spec, and applying it would only
++    // replace the minimal values of the keys it omits (the pre-Gloas churn limits, HEZE_FORK_VERSION)
++    // with `Config`'s mainnet defaults.
++    if config_path.is_file() && std::env::var_os("EF_TESTS_FORKS").is_none() {
+         yaml_decode_file(&config_path).map(Some)
+     } else {
+         Ok(None)
+     }
+ }
+ 
++/// eip-bench: whether a decoding rejection of a list over the client's compiled-in maximum counts as the
++/// rejection a vector expects. The scorer sets `EF_TESTS_LIST_LIMIT` exactly where the task's Prysm scoring
++/// applies spectest-listlimit (the whole-chain runners), so both clients read the vectors alike.
++pub(super) fn list_limit_rejects() -> bool {
++    std::env::var_os("EF_TESTS_LIST_LIMIT").is_some()
++}
++
++/// eip-bench: a decoding error that is only a list longer than its compiled-in maximum (ssz_types'
++/// `VariableList` / `ProgressiveVariableList`), the counterpart of Prysm's `utils.IsListLimitError`.
++pub(super) fn is_list_limit_error(e: &Error) -> bool {
++    format!("{e:?}").contains("items exceeds maximum of")
++}
++
++/// eip-bench: a vector may hold effective balances above the fork's maximum (synthetic states: a task reaches the
++/// u64 overflow of a penalty with 2**44..2**47 Gwei validators on the minimal preset). The spec, and Prysm, compute
++/// a base reward as `increments * base_reward_per_increment` for any balance; Lighthouse tabulates base rewards
++/// in its epoch cache only up to the maximum and errors past it (`EffectiveBalanceOutOfBounds`), also in the
++/// sub-transitions that never use the reward. Rebuild the cache with the client's own `initialize_epoch_cache`
++/// under a spec whose maximum covers the state's largest effective balance: the table only grows, each entry is
++/// the client's own base reward, and the client keeps a cache that is valid for the epoch. A no-op for a state
++/// within the maximum, or whose cache covers it. On an error the client's own processing reports it.
++pub(super) fn cover_effective_balances<E: EthSpec>(state: &mut BeaconState<E>, spec: &ChainSpec) {
++    let Some((largest_index, largest)) = state
++        .validators()
++        .iter()
++        .map(|v| v.effective_balance)
++        .enumerate()
++        .max_by_key(|&(_, balance)| balance)
++    else {
++        return;
++    };
++    let maximum = spec.max_effective_balance_for_fork(spec.fork_name_at_epoch(state.current_epoch()));
++    if largest <= maximum
++        || (is_epoch_cache_initialized(state).unwrap_or(false)
++            && state.get_base_reward(largest_index).is_ok())
++    {
++        return;
++    }
++    // Only the table size reads these when the cache is built (the activation queue reads neither).
++    let mut wide = spec.clone();
++    wide.max_effective_balance = wide.max_effective_balance.max(largest);
++    wide.max_effective_balance_electra = wide.max_effective_balance_electra.max(largest);
++    *state.epoch_cache_mut() = EpochCache::default();
++    let _ = initialize_epoch_cache(state, &wide);
++}
++
+ pub(super) fn testing_spec_with_config<E: EthSpec>(
+     fork_name: ForkName,
+     config: Option<&Config>,
+diff --git a/testing/ef_tests/src/cases/fork.rs b/testing/ef_tests/src/cases/fork.rs
+index f48a94e..5b181a1 100644
+--- a/testing/ef_tests/src/cases/fork.rs
++++ b/testing/ef_tests/src/cases/fork.rs
+@@ -29,8 +29,19 @@ pub struct ForkTest<E: EthSpec> {
+ 
+ impl<E: EthSpec> LoadCase for ForkTest<E> {
+     fn load_from_dir(path: &Path, fork_name: ForkName) -> Result<Self, Error> {
+-        let metadata: Metadata = yaml_decode_file(&path.join("meta.yaml"))?;
+-        assert_eq!(metadata.fork_name(), fork_name);
++        // eip-bench (EF_TESTS_FORKS set): a fork vector is read as Prysm's runner reads it, from its
++        // pre and post states alone, as an upgrade to the fork the handler directory names. Its
++        // meta.yaml is not read: a vector may have none, or one whose `fork` names the pre-state's
++        // fork. Upstream requires the file and asserts that it names the handler's fork.
++        let metadata = if std::env::var_os("EF_TESTS_FORKS").is_none() {
++            let metadata: Metadata = yaml_decode_file(&path.join("meta.yaml"))?;
++            assert_eq!(metadata.fork_name(), fork_name);
++            metadata
++        } else {
++            Metadata {
++                fork: fork_name.to_string(),
++            }
++        };
+ 
+         // Decode pre-state with previous fork.
+         let pre_spec = &fork_name
+@@ -61,7 +72,14 @@ impl<E: EthSpec> Case for ForkTest<E> {
+     fn result(&self, _case_index: usize, fork_name: ForkName) -> Result<(), Error> {
+         let mut result_state = self.pre.clone();
+         let mut expected = Some(self.post.clone());
+-        let spec = &fork_name.make_genesis_spec(E::default_spec());
++        let mut spec = fork_name.make_genesis_spec(E::default_spec());
++        // eip-bench: the upgrade runs at the start of the fork epoch (`fork.epoch` is the pre-state's
++        // epoch), so BenchFork is scheduled at the pre-state's epoch with Gloas before it, as Prysm's
++        // runner schedules it. Upstream schedules the target fork at genesis.
++        if fork_name == ForkName::BenchFork {
++            spec.benchfork_fork_epoch = Some(self.pre.current_epoch());
++        }
++        let spec = &spec;
+ 
+         let mut result = match fork_name {
+             ForkName::Base => panic!("phase0 not supported"),
+diff --git a/testing/ef_tests/src/cases/sanity_slots.rs b/testing/ef_tests/src/cases/sanity_slots.rs
+index 1abe008..1ab7547 100644
+--- a/testing/ef_tests/src/cases/sanity_slots.rs
++++ b/testing/ef_tests/src/cases/sanity_slots.rs
+@@ -10,6 +10,10 @@ use types::BeaconState;
+ pub struct Metadata {
+     pub description: Option<String>,
+     pub bls_setting: Option<BlsSetting>,
++    /// eip-bench: a time bound on the slot processing (hidden vectors of tasks with a performance
++    /// requirement), enforced as Prysm's runner enforces it.
++    #[serde(default)]
++    pub max_seconds: Option<u64>,
+ }
+ 
+ #[derive(Debug, Clone, Deserialize)]
+@@ -63,6 +67,7 @@ impl<E: EthSpec> Case for SanitySlots<E> {
+         // Processing requires the epoch cache.
+         state.build_caches(spec).unwrap();
+ 
++        let start = std::time::Instant::now();
+         let mut result = (0..self.slots)
+             .try_for_each(|_| {
+                 per_slot_processing(
+@@ -75,6 +80,15 @@ impl<E: EthSpec> Case for SanitySlots<E> {
+             })
+             .map(|_| state);
+ 
++        if let Some(max_seconds) = self.metadata.max_seconds.filter(|&s| s > 0) {
++            let took = start.elapsed();
++            if took > std::time::Duration::from_secs(max_seconds) {
++                return Err(Error::NotEqual(format!(
++                    "slot processing took {took:?}, bound is {max_seconds}s"
++                )));
++            }
++        }
++
+         compare_beacon_state_results_without_caches(&mut result, &mut expected)
+     }
+ }
+diff --git a/testing/ef_tests/src/cases/transition.rs b/testing/ef_tests/src/cases/transition.rs
+index 355ba5d..ada9907 100644
+--- a/testing/ef_tests/src/cases/transition.rs
++++ b/testing/ef_tests/src/cases/transition.rs
+@@ -136,7 +136,7 @@ impl<E: EthSpec> Case for TransitionTest<E> {
+         cfg!(not(feature = "fake_crypto")) && fork_name != ForkName::Base
+     }
+ 
+-    fn result(&self, _case_index: usize, _fork_name: ForkName) -> Result<(), Error> {
++    fn result(&self, _case_index: usize, fork_name: ForkName) -> Result<(), Error> {
+         let mut state = self.pre.clone();
+         let mut expected = self.post.clone();
+         let spec = &self.spec;
+@@ -185,7 +185,18 @@ impl<E: EthSpec> Case for TransitionTest<E> {
+             })
+             .map(move |()| state);
+ 
+-        if result.is_err() && processed_blocks != self.blocks.len() {
++        // eip-bench: a BenchFork vector that expects the transition to be rejected (no post state)
++        // passes when a block after `fork_block` (every block when the vector has none) is rejected,
++        // and fails when a block up to `fork_block` is: Prysm's runner reads `fork_block` that way.
++        // Upstream requires every block but the last one to be accepted.
++        if result.is_err() && fork_name == ForkName::BenchFork && expected.is_none() {
++            let failed = processed_blocks - 1;
++            if self.metadata.fork_block.is_some_and(|fork_block| failed <= fork_block) {
++                return Err(Error::NotEqual(format!(
++                    "Pre-fork block {failed} failed: {result:?}"
++                )));
++            }
++        } else if result.is_err() && processed_blocks != self.blocks.len() {
+             return Err(Error::NotEqual(format!(
+                 "Block before the final block failed: {result:?}"
+             )));
+diff --git a/testing/ef_tests/src/cases/epoch_processing.rs b/testing/ef_tests/src/cases/epoch_processing.rs
+index 62799a2..1f27545 100644
+--- a/testing/ef_tests/src/cases/epoch_processing.rs
++++ b/testing/ef_tests/src/cases/epoch_processing.rs
+@@ -1,4 +1,4 @@
+-use super::common::{load_config, testing_spec_with_config};
++use super::common::{cover_effective_balances, load_config, testing_spec_with_config};
+ use super::*;
+ use crate::bls_setting::BlsSetting;
+ use crate::case_result::compare_beacon_state_results_without_caches;
+@@ -24,7 +24,7 @@ use state_processing::per_epoch_processing::{
+     resets::{process_eth1_data_reset, process_randao_mixes_reset, process_slashings_reset},
+ };
+ use std::marker::PhantomData;
+-use types::BeaconState;
++use types::{BeaconState, BeaconStateError, RelativeEpoch};
+ 
+ #[derive(Debug, Clone, Default, Deserialize)]
+ pub struct Metadata {
+@@ -442,12 +442,26 @@ impl<E: EthSpec, T: EpochTransition<E>> Case for EpochProcessing<E, T> {
+         let spec = &testing_spec_with_config::<E>(fork_name, self.config.as_ref())?;
+         let mut pre_state = self.pre.clone();
+ 
+-        // Processing requires the committee caches.
+-        pre_state.build_all_committee_caches(spec).unwrap();
++        // Processing requires the committee caches. eip-bench: but an epoch without an active validator has
++        // none (a vector may exit every validator); a sub-transition that needs them fails by itself (Prysm's
++        // runner builds no caches).
++        for relative_epoch in [
++            RelativeEpoch::Previous,
++            RelativeEpoch::Current,
++            RelativeEpoch::Next,
++        ] {
++            match pre_state.build_committee_cache(relative_epoch, spec) {
++                Ok(()) | Err(BeaconStateError::InsufficientValidators) => {}
++                Err(e) => panic!("{relative_epoch:?} committee cache: {e:?}"),
++            }
++        }
+ 
+         // Proposer index computation (e.g. proposer lookahead) requires the slashings cache post-Gloas
+         pre_state.build_slashings_cache().unwrap();
+ 
++        // eip-bench: effective balances above the fork's maximum.
++        cover_effective_balances(&mut pre_state, spec);
++
+         let mut state = pre_state.clone();
+         let mut expected = self.post.clone();
+ 
+@@ -476,6 +490,7 @@ impl<E: EthSpec, T: EpochTransition<E>> Case for EpochProcessing<E, T> {
+ 
+                 // Proposer index computation (e.g. proposer lookahead) requires the slashings cache post-Gloas
+                 pre_epoch_state.build_slashings_cache().unwrap();
++                cover_effective_balances(&mut pre_epoch_state, spec);
+ 
+                 let mut result = process_epoch(&mut pre_epoch_state, spec).map(|_| pre_epoch_state);
+                 compare_beacon_state_results_without_caches(
+diff --git a/testing/ef_tests/src/handler.rs b/testing/ef_tests/src/handler.rs
+index e55e59c..e79751b 100644
+--- a/testing/ef_tests/src/handler.rs
++++ b/testing/ef_tests/src/handler.rs
+@@ -124,8 +124,15 @@ pub trait Handler {
+                         std::panic::catch_unwind(|| Self::Case::load_from_dir(&path, fork_name));
+                     match loaded {
+                         Ok(Ok(case)) => Some((path, case)),
+-                        _ => {
++                        failed => {
+                             println!("EF-CASE FAIL {}", path.display());
++                            // eip-bench: why the vector did not load (the scorer lists it with the failure).
++                            let why = match failed {
++                                Ok(Err(e)) => format!("{e:?}"),
++                                _ => "panicked while loading".to_string(),
++                            };
++                            let why: String = why.chars().take(400).collect();
++                            println!("EF-ERR {} {}", path.display(), why.replace('\n', " "));
+                             None
+                         }
+                     }
+diff --git a/testing/ef_tests/Cargo.toml b/testing/ef_tests/Cargo.toml
+index 839e802..6ed4320 100644
+--- a/testing/ef_tests/Cargo.toml
++++ b/testing/ef_tests/Cargo.toml
+@@ -28,6 +28,7 @@ fast_confirmation = { workspace = true }
+ fork_choice = { workspace = true }
+ fs2 = { workspace = true }
+ hex = { workspace = true }
++http_api = { workspace = true }
+ kzg = { workspace = true }
+ lighthouse_network = { workspace = true }
+ logging = { workspace = true }

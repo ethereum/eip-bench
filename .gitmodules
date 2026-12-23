@@ -1,0 +1,9 @@
+[submodule "vendor/execution-specs"]
+	path = vendor/execution-specs
+	url = https://github.com/ethereum/execution-specs.git
+[submodule "vendor/hive"]
+	path = vendor/hive
+	url = https://github.com/ethereum/hive.git
+[submodule "vendor/consensus-specs"]
+	path = vendor/consensus-specs
+	url = https://github.com/ethereum/consensus-specs.git

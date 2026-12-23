@@ -1,0 +1,6 @@
+{"version": 1, "date": "2026-12-15", "tasks": "All 195 tasks", "cause": "Earlier changes to checks could not be traced to a test-set version. Freeze the scored task files and counts."}
+{"version": 2, "date": "2026-12-15", "tasks": "block-scratch-storage", "cause": "Exclude a system call case that depends on how each client writes block history."}
+{"version": 3, "date": "2026-12-15", "tasks": "25 tasks with race_node", "cause": "Only Geth ran with a race detector. Record race diagnostics separately from the workload verdict."}
+{"version": 4, "date": "2026-12-15", "tasks": "14 tasks with Go race checks", "cause": "Only Prysm ran consensus vectors with a race detector. Score all clients on the same checks."}
+{"version": 5, "date": "2026-12-15", "tasks": "validator-pause", "cause": "Pauses could overwrite lifecycle changes. Update the specification, reference and checks, and require fresh attempts."}
+{"version": 6, "date": "2026-12-16", "tasks": "179 tasks", "cause": "Pin the Git tree of each specification reference so the release can reproduce the scoring inputs."}

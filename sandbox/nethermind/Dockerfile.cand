@@ -1,0 +1,17 @@
+# A candidate Nethermind node (eip_bench.clients.nethermind.ensure_image): the gated tree (build context src/) laid over
+# the scoring image's prebuilt base (only files that differ are rewritten, so the build is incremental) and published
+# with no network; the runtime stage is the pinned aspnet image Hive's own nethermind Dockerfile.git uses. No `# syntax=`
+# line: it made every build resolve docker/dockerfile:1 on Docker Hub, and a failed lookup made the row infra. The
+# Dockerfile frontend built into BuildKit reads RUN --network.
+ARG BASE=eipbench/nethermind:pinned
+FROM ${BASE} AS build
+COPY src /tmp/cand
+RUN --network=none rsync -rc --delete --exclude=/.git --exclude=/.exported --exclude=/artifacts \
+      --exclude=/src/Nethermind/artifacts --exclude=/src/Nethermind/TestResults /tmp/cand/ /work/nethermind/ \
+ && cd /work/nethermind/src/Nethermind/Nethermind.Runner \
+ && dotnet publish -c Release --no-self-contained -o /publish -p:GenerateDocumentationFile=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.8-resolute@sha256:cceead03c842a491858079ca3046bd9fb598bec0ac14732cb8558c7b32a57c9a
+RUN apt-get update && apt-get install -y --no-install-recommends jq curl && rm -rf /var/lib/apt/lists/*
+COPY --from=build /publish /nethermind
+ENTRYPOINT ["/nethermind/nethermind"]

@@ -1,0 +1,174 @@
+Whole-chain spec-test runners, scoring only (eip-bench): a block (sanity/blocks, fork_choice) or an envelope
+(fork_choice) that a vector expects to be rejected may be rejected at decoding when a list is longer than the maximum
+the client compiles into its SSZ decoder (utils.IsListLimitError: the methodical-ssz / fastssz ErrListTooBig). Prysm
+enforces the per-payload execution-request caps that way (ssz-max), the spec's ProgressiveList at the state transition
+(upstream's runners skip such cases by name: utils.unmarshalLimitCases); the block is rejected either way.
+sanity/blocks also takes any decoding error of the last block of a vector that exists to carry an over-cap list
+(utils.IsOverCapVector: *too_many*, *over_limit*), whatever its wording or wrapping (a client's own UnmarshalSSZ may
+enforce the cap with its own error), provided the client decodes every block of the suite's vectors that have a post
+state: the over-cap list is then what its decoder rejects, and a decoder that cannot decode the suite's valid blocks
+gets no such rejection. Any other decoding error still fails the vector, and a vector with a post state still needs
+every block to decode. Applied by the CL scorer to the base's testing/spectest (eip_bench.plugins.components.cl_overlay)
+for tasks whose Prysm base has spectest-wholechain; not part of any task base, so the agent's checkout and the base ids
+pinned at attempt start are unchanged.
+
+diff --git a/testing/spectest/shared/common/forkchoice/runner.go b/testing/spectest/shared/common/forkchoice/runner.go
+index 8df8345..eef3cb2 100644
+--- a/testing/spectest/shared/common/forkchoice/runner.go
++++ b/testing/spectest/shared/common/forkchoice/runner.go
+@@ -163,8 +163,12 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 						require.NoError(t, err)
+ 						if dir == "benchfork" {
+ 							blk, err := utils.DecodeSignedBlock(blockSSZ)
+-							require.NoError(t, err, "Failed to decode block")
+-							beaconBlock = blk
++							// a block rejected at decoding (a list over the client's compiled-in maximum) is not imported:
++							// only a step that expects the rejection takes that
++							if !utils.IsListLimitError(err) || step.Valid == nil || *step.Valid {
++								require.NoError(t, err, "Failed to decode block")
++								beaconBlock = blk
++							}
+ 						} else {
+ 							beaconBlock = unmarshalSignedBlock(t, fork, blockSSZ)
+ 						}
+@@ -263,8 +267,14 @@ func runExecutionPayloadStep(t *testing.T, step Step, folder os.DirEntry, testsF
+ 	expectValid := step.Valid == nil || *step.Valid
+ 	if dir == "benchfork" {
+ 		// Whole-chain vectors: the envelope type of the store's current epoch (the gossip decoding of the client),
+-		// wrapped by the fork-aware constructor. A vector whose envelope does not decode fails, valid or not.
+-		builder.ExecutionPayloadEnvelope(t, utils.DecodeSignedEnvelope(t, envSSZ, slots.ToEpoch(builder.service.CurrentSlot())), expectValid)
++		// wrapped by the fork-aware constructor. A vector whose envelope does not decode fails, valid or not, except
++		// an invalid one rejected at decoding for a list over the client's compiled-in maximum (a rejection).
++		env, err := utils.TryDecodeSignedEnvelope(envSSZ, slots.ToEpoch(builder.service.CurrentSlot()))
++		if !expectValid && utils.IsListLimitError(err) {
++			return
++		}
++		require.NoError(t, err)
++		builder.ExecutionPayloadEnvelope(t, env, expectValid)
+ 		return
+ 	}
+ 	signed := &ethpb.SignedExecutionPayloadEnvelope{}
+diff --git a/testing/spectest/shared/gloas/sanity/block_processing.go b/testing/spectest/shared/gloas/sanity/block_processing.go
+index e50a029..8f6f3fb 100644
+--- a/testing/spectest/shared/gloas/sanity/block_processing.go
++++ b/testing/spectest/shared/gloas/sanity/block_processing.go
+@@ -38,6 +38,39 @@ func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+ 	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, folderPath)
++	// over-cap vectors (utils.IsOverCapVector): their last block is rejected at decoding with any error when the
++	// client's decoder is shown to decode this suite's blocks: every block of every vector with a post state decodes
++	// (checked once, under the same config). The over-cap list is then what its decoder rejects, however the client
++	// words or wraps the error (its own UnmarshalSSZ may enforce the cap); a decoder that cannot decode the suite's
++	// valid blocks (e.g. it lacks a container field) gets no such rejection.
++	decodesValid, decodesValidChecked := false, false
++	decodesValidBlocks := func(t *testing.T) bool {
++		if decodesValidChecked {
++			return decodesValid
++		}
++		decodesValidChecked, decodesValid = true, true
++		for _, f := range testFolders {
++			if _, err := bazel.Runfile(path.Join(testsFolderPath, f.Name(), "post.ssz_snappy")); err != nil {
++				continue
++			}
++			meta, err := util.BazelFileBytes(testsFolderPath, f.Name(), "meta.yaml")
++			require.NoError(t, err)
++			m := &Config{}
++			require.NoError(t, utils.UnmarshalYaml(meta, m), "Failed to Unmarshal")
++			for i := 0; i < m.BlocksCount; i++ {
++				raw, err := util.BazelFileBytes(testsFolderPath, f.Name(), fmt.Sprintf("blocks_%d.ssz_snappy", i))
++				require.NoError(t, err)
++				b, err := snappy.Decode(nil /* dst */, raw)
++				require.NoError(t, err, "Failed to decompress")
++				if _, err := utils.DecodeSignedBlock(b); err != nil {
++					t.Logf("over-cap rejection at decoding not taken: %s/blocks_%d of a valid vector does not decode: %v", f.Name(), i, err)
++					decodesValid = false
++					return false
++				}
++			}
++		}
++		return true
++	}
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			params.SetupTestConfigCleanup(t)
+@@ -70,6 +103,12 @@ func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string
+ 				blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 				require.NoError(t, err, "Failed to decompress")
+ 				wsb, err := utils.DecodeSignedBlock(blockSSZ)
++				if utils.IsListLimitError(err) || (err != nil && i == metaYaml.BlocksCount-1 && utils.IsOverCapVector(folder.Name()) && decodesValidBlocks(t)) {
++					// rejected at decoding (a list over the client's compiled-in maximum, or the last block of an
++					// over-cap vector, see decodesValidBlocks): a rejection, which only a vector without a post state expects
++					transitionError = err
++					break
++				}
+ 				require.NoError(t, err, "Failed to decode the block")
+ 				processedState, transitionError = transition.ExecuteStateTransition(context.Background(), beaconState, wsb)
+ 				if transitionError != nil {
+diff --git a/testing/spectest/utils/wholechain.go b/testing/spectest/utils/wholechain.go
+index dfcbf3b..2dae4d5 100644
+--- a/testing/spectest/utils/wholechain.go
++++ b/testing/spectest/utils/wholechain.go
+@@ -2,8 +2,11 @@ package utils
+ 
+ import (
+ 	"bytes"
++	stderrors "errors"
++	"strings"
+ 	"testing"
+ 
++	"github.com/OffchainLabs/methodical-ssz/ssz"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/p2p"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+@@ -37,23 +40,46 @@ func DecodeSignedBlock(b []byte) (interfaces.SignedBeaconBlock, error) {
+ 	return u.UnmarshalBeaconBlock(b)
+ }
+ 
++// IsListLimitError reports whether a decoding error is only a list longer than the maximum the client compiles into its
++// SSZ decoder (ssz-max). Prysm enforces the per-payload request caps that way, at unmarshal time, where the spec's
++// ProgressiveList decodes and the state transition rejects (upstream's runners skip such cases: utils.unmarshalLimitCases).
++// Either way the block is rejected, so a vector that expects the rejection takes this error as it.
++func IsListLimitError(err error) bool {
++	return err != nil && (stderrors.Is(err, ssz.ErrListTooBig) || strings.Contains(err.Error(), ssz.ErrListTooBig.Error()))
++}
++
++// IsOverCapVector reports whether a vector exists to carry a list longer than its spec maximum, by the generators'
++// naming (gf_*too_many*, *over_limit*), as upstream's utils.unmarshalLimitCases (invalid_too_many_*) names them.
++func IsOverCapVector(name string) bool {
++	return strings.Contains(name, "too_many") || strings.Contains(name, "over_limit")
++}
++
+ // DecodeSignedEnvelope decodes the SSZ bytes of a signed execution payload envelope of `epoch`: the message type the
+ // client decodes gossip envelopes of that epoch with (p2p.GossipTopicMappings), wrapped by the fork-aware
+ // blocks.NewSignedExecutionPayloadEnvelope.
+ func DecodeSignedEnvelope(t testing.TB, b []byte, epoch primitives.Epoch) interfaces.ROSignedExecutionPayloadEnvelope {
++	env, err := TryDecodeSignedEnvelope(b, epoch)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return env
++}
++
++// TryDecodeSignedEnvelope is DecodeSignedEnvelope with the decoding error returned.
++func TryDecodeSignedEnvelope(b []byte, epoch primitives.Epoch) (interfaces.ROSignedExecutionPayloadEnvelope, error) {
+ 	msg := p2p.GossipTopicMappings(p2p.ExecutionPayloadEnvelopeTopicFormat, epoch)
+ 	u, ok := msg.(interface{ UnmarshalSSZ([]byte) error })
+ 	if !ok {
+-		t.Fatalf("envelope message type %T of epoch %d has no SSZ decoding", msg, epoch)
++		return nil, errors.Errorf("envelope message type %T of epoch %d has no SSZ decoding", msg, epoch)
+ 	}
+ 	if err := u.UnmarshalSSZ(b); err != nil {
+-		t.Fatalf("Failed to decode the signed envelope as %T: %v", msg, err)
++		return nil, errors.Wrapf(err, "Failed to decode the signed envelope as %T", msg)
+ 	}
+ 	env, err := blocks.NewSignedExecutionPayloadEnvelope(msg)
+ 	if err != nil {
+-		t.Fatalf("Failed to wrap the signed envelope %T: %v", msg, err)
++		return nil, errors.Wrapf(err, "Failed to wrap the signed envelope %T", msg)
+ 	}
+-	return env
++	return env, nil
+ }
+ 
+ // DecodeSnappyState reads <name> (snappy SSZ) of a test folder and decodes it as a beacon state.

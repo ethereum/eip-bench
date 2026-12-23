@@ -1,0 +1,8 @@
+{
+  "name": "eipbench-pi",
+  "private": true,
+  "description": "The pi coding agent of the eip-bench agent sandbox, pinned with its whole dependency tree (sandbox/build-pi.sh)",
+  "dependencies": {
+    "@mariozechner/pi-coding-agent": "0.73.1"
+  }
+}

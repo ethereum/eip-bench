@@ -1,0 +1,48 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+build/
+dist/
+
+# Inspect logs and benchmark outputs (they belong in $EIPBENCH_WORK, never in the repo)
+logs/
+*.eval
+reports/
+runs/
+
+# What an attempt produces: never task data
+final*.diff
+result.json
+transcript*.jsonl
+evm-cand
+
+# The deploy stamp a host's deploy writes at the checkout root (eip_bench.runtime.provenance)
+.eipbench-deploy.json
+
+# Hidden test data and secrets (kept in the work dir / ~/.config)
+fixtures-*/
+cl-vectors-*/
+private/
+*.salt
+*-oauth-token*
+.env
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Private reference patches and generated spec trees
+spec-patches/
+spec-trees/
+
+# Task releases live outside the harness
+/tasks/
+*.parquet
+*.zip

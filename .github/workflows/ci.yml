@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen --group dev --extra dataset
+
+      - name: Lint (ruff)
+        run: uv run ruff check src tests
+
+      - name: Shell syntax check
+        run: |
+          for f in sandbox/*.sh sandbox/*/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Go engine_proxy tests
+        run: cd src/eip_bench/devnet/engine_proxy && go test ./...
+
+      - name: Offline tests with a synthetic dataset (no access to private releases)
+        run: uv run --extra dataset pytest --without-dataset -q -m "not docker"

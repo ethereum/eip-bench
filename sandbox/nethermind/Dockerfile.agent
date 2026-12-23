@@ -1,0 +1,61 @@
+# syntax=docker/dockerfile:1
+# Agent sandbox image for Nethermind tasks: the generic agent image (eipbench/agent: Claude Code / Codex, node, Go, the
+# agent user, tmux) + the .NET SDK the pin asks for (global.json 10.0.300, same digest as the scoring image) + the NuGet
+# packages of every project of the client's base tree in /opt/nuget, so `dotnet build` / `dotnet test` work offline in
+# the agent's checkout (and in scratch projects outside it: ~/.nuget/NuGet/NuGet.Config). Network is needed only at
+# build time. Build with sandbox/nethermind/build-agent.sh.
+# AGENT_BASE is the harness's agent image (agent_sandbox.IMAGE), or another client's agent image for the agent image of
+# that pair (clients.PAIR_AGENT_IMAGES: build-agent.sh with PAIR=<cl>).
+ARG AGENT_BASE=eipbench/agent:v2
+FROM mcr.microsoft.com/dotnet/sdk:10.0.300-resolute@sha256:8b3c86c1a43c4d084c20be348dfa8821508003cf5caf02146d30de76256d1dab AS sdk
+
+FROM ${AGENT_BASE}
+USER root
+RUN apt-get update && apt-get install -y --no-install-recommends libicu72 libssl3 && rm -rf /var/lib/apt/lists/*
+COPY --from=sdk /usr/share/dotnet /usr/share/dotnet
+RUN ln -s /usr/share/dotnet/dotnet /usr/local/bin/dotnet \
+ && mkdir -p /opt/nuget && chown "$(id -u agent):$(id -g agent)" /opt/nuget
+ENV DOTNET_ROOT=/usr/share/dotnet \
+    NUGET_PACKAGES=/opt/nuget \
+    NuGetAudit=false \
+    DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 DOTNET_SKIP_FIRST_TIME_EXPERIENCE=1 \
+    DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE=1 DOTNET_CLI_UI_LANGUAGE=en
+USER agent
+# Networked step: restore the two solutions of the base tree the gate builds (bind-mounted read-only, copied to a
+# scratch dir the agent user can write, removed again); the rest comes in the offline additions below.
+RUN --mount=type=bind,from=nethermind,source=src,target=/mnt/nethermind \
+    cp -r /mnt/nethermind /tmp/nm && cd /tmp/nm \
+ && dotnet restore src/Nethermind/Nethermind.slnx \
+ && dotnet restore src/Nethermind/EthereumTests.slnx \
+ && cd / && rm -rf /tmp/nm && du -sh /opt/nuget
+# Offline check: a fresh copy builds nethtest with no network.
+RUN --network=none --mount=type=bind,from=nethermind,source=src,target=/mnt/nethermind \
+    cp -r /mnt/nethermind /tmp/nm && cd /tmp/nm \
+ && (dotnet build src/Nethermind/Nethermind.Test.Runner -c Release -o /tmp/nethtest > /tmp/b.log 2>&1 \
+     || { tail -40 /tmp/b.log; exit 1; }) \
+ && cd / && rm -rf /tmp/nm /tmp/nethtest /tmp/b.log
+# Offline additions (2026-12-09), appended so a rebuild reuses every layer above: the offline package set of
+# offline-nuget.sh (EVERY solution of the base tree, Benchmarks and Stateless too, and its extra packages), all in
+# /opt/nuget. Agents could not build or test a project outside the two solutions restored above (NETSDK1004 "assets
+# file not found", and NU1301 when they tried to restore: no network), in 30 % of Nethermind attempts. Network at image
+# build time only; the agent's container stays offline and fetches nothing. offline-nuget.sh is the one list of this
+# image and the scoring image (Dockerfile runs it too), so a package an agent builds against here is in every offline
+# scoring build.
+USER agent
+COPY --chmod=755 offline-nuget.sh /opt/eipbench/offline-nuget.sh
+RUN --mount=type=bind,from=nethermind,source=src,target=/mnt/nethermind \
+    cp -r /mnt/nethermind /tmp/nm && /opt/eipbench/offline-nuget.sh restore /tmp/nm && rm -rf /tmp/nm
+# NuGet outside the checkout (the agent's scratch projects): /opt/nuget is the only package source, so a restore never
+# tries the network, and a package that is not there fails at once (NU1101) instead of timing out (NU1301). The
+# checkout keeps its own nuget.config; every package it names is in /opt/nuget already.
+RUN mkdir -p /home/agent/.nuget/NuGet \
+ && printf '%s\n' '<?xml version="1.0" encoding="utf-8"?>' '<configuration>' '  <packageSources>' '    <clear />' \
+      '    <add key="eipbench-offline" value="/opt/nuget" />' '  </packageSources>' '</configuration>' \
+      > /home/agent/.nuget/NuGet/NuGet.Config
+# Offline checks: a fresh copy restores every solution with no network, and a scratch console project outside the
+# checkout builds and runs against the extra packages.
+RUN --network=none --mount=type=bind,from=nethermind,source=src,target=/mnt/nethermind \
+    cp -r /mnt/nethermind /tmp/nm && /opt/eipbench/offline-nuget.sh check /tmp/nm && rm -rf /tmp/nm
+ENV HOME=/home/agent
+WORKDIR /home/agent
+CMD ["sleep", "infinity"]

@@ -1,0 +1,13 @@
+eip-bench changes to Hive for Nethermind (on top of patches/hive/eip-bench.patch): map HIVE_BENCHFORK_TIMESTAMP / HIVE_BENCHFORK2_TIMESTAMP to the geth-style genesis benchForkTime / benchFork2Time that the Nethermind BenchFork scaffold and a task's BenchFork2 scaffold (its nethermind-base.patch) read. Apply to ethereum/hive e1ad81006c63555915e05a121df3e68953fa9138.
+
+--- a/clients/nethermind/mapper.jq
++++ b/clients/nethermind/mapper.jq
+@@ -60,6 +60,8 @@
+     "pragueTime": env.HIVE_PRAGUE_TIMESTAMP|to_int,
+     "osakaTime": env.HIVE_OSAKA_TIMESTAMP|to_int,
+     "amsterdamTime": env.HIVE_AMSTERDAM_TIMESTAMP|to_int,
++    "benchForkTime": env.HIVE_BENCHFORK_TIMESTAMP|to_int,
++    "benchFork2Time": env.HIVE_BENCHFORK2_TIMESTAMP|to_int,
+     "bogotaTime": env.HIVE_BOGOTA_TIMESTAMP|to_int,
+     "blobSchedule": {
+       "cancun": {

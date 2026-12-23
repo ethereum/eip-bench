@@ -1,0 +1,54 @@
+fork_choice reads the BenchFork fork epoch from meta.yaml. Apply after patches/prysm/benchfork.patch.
+
+diff --git a/testing/spectest/shared/common/forkchoice/runner.go b/testing/spectest/shared/common/forkchoice/runner.go
+index d5f67d2cb0de3f310d196ac506a22a27c19ed9c3..940bcc1e8b965d5e367e267c82126459f65afb66 100644
+--- a/testing/spectest/shared/common/forkchoice/runner.go
++++ b/testing/spectest/shared/common/forkchoice/runner.go
+@@ -19,6 +19,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/runtime/version"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+@@ -104,6 +105,9 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 			t.Run(folder.Name(), func(t *testing.T) {
+ 				helpers.ClearCache()
+ 				transition.ClearNextSlotCache()
++				if dir == "benchfork" {
++					useVectorForkEpoch(t, testsFolderPath, folder.Name())
++				}
+ 				preStepsFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "steps.yaml")
+ 				require.NoError(t, err)
+ 				var steps []Step
+@@ -177,6 +181,29 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 	}
+ }
+ 
++// useVectorForkEpoch schedules BenchFork at the vector's meta.yaml `fork_epoch` (written by the pyspec helper
++// with_benchfork_at_epoch: the chain starts in Gloas and upgrades at that epoch). Without it BenchFork stays at epoch 0.
++func useVectorForkEpoch(t *testing.T, testsFolderPath, name string) {
++	metaFile, err := util.BazelFileBytes(testsFolderPath, name, "meta.yaml")
++	if err != nil {
++		return
++	}
++	meta := struct {
++		ForkEpoch *uint64 `json:"fork_epoch"`
++	}{}
++	require.NoError(t, utils.UnmarshalYaml(metaFile, &meta))
++	if meta.ForkEpoch == nil {
++		return
++	}
++	// Restore the runner's config object itself (SetupTestConfigCleanup would restore the registered "minimal"
++	// config, dropping SetGenesisFork's epochs for the next vectors).
++	prev := params.BeaconConfig().Copy()
++	t.Cleanup(func() { params.OverrideBeaconConfig(prev) })
++	cfg := prev.Copy()
++	cfg.BenchForkEpoch = primitives.Epoch(*meta.ForkEpoch)
++	params.OverrideBeaconConfig(cfg)
++}
++
+ func runAttesterSlashingStep(t *testing.T, step Step, fork int, folder os.DirEntry, testsFolderPath string, builder *Builder) {
+ 	if step.AttesterSlashing == nil {
+ 		return

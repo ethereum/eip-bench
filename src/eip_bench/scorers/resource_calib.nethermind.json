@@ -1,0 +1,652 @@
+{
+ "t_ref_s": 11.661,
+ "budget_s": 35.0,
+ "factor": 3,
+ "t_ref_test": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_max_permutations[fork_Amsterdam-blockchain_test-benchmark-gas-value_120M]",
+ "block_gas_limit": 120000000,
+ "caps": {
+  "memory": "1g",
+  "memory_swap": "1g",
+  "cpus": 2,
+  "network": "none"
+ },
+ "image": "eipbench/nethermind:1a93184688a4",
+ "runner": "stock nethtest (gated generic base) of eipbench/nethermind:1a93184688a4",
+ "nethermind_pin": "1a93184688a41e20740c3a4dfe2bafa48b234aa9",
+ "specs_commit": "2c99258b029625f655a1e2bdde2a9047f2cbf4a5",
+ "repeats": 3,
+ "method": "rank the 1168 tests of geth's calibration pool by stock nethtest time (uncapped, one --stdin process), measure the top 22 plus geth's reference set under the caps in fresh containers (start-up included), T_ref = largest median, budget = 3 x T_ref",
+ "stock_failing_under_caps": [],
+ "measured": [
+  {
+   "file": "test_keccak_max_permutations_benchmark-gas-value_120M_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_max_permutations[fork_Amsterdam-blockchain_test-benchmark-gas-value_120M]",
+   "host_s": 1.971,
+   "capped_s": [
+    12.048,
+    11.661,
+    6.766
+   ],
+   "median_s": 11.661,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_g1_msm_k_1_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_g1_msm[fork_Amsterdam-blockchain_test-k_1-benchmark-gas-value_120M]",
+   "host_s": 1.986,
+   "capped_s": [
+    10.016,
+    10.099,
+    12.19
+   ],
+   "median_s": 10.099,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_ext_account_query_cold_absent_accounts_False-opcode_BALANCE_.json",
+   "name": "tests/benchmark/compute/instruction/test_account_query.py::test_ext_account_query_cold[fork_Amsterdam-blockchain_test-absent_accounts_False-opcode_BALANCE-benchmark-gas-value_120M]",
+   "host_s": 0.902,
+   "capped_s": [
+    5.738,
+    9.192,
+    11.136
+   ],
+   "median_s": 9.192,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_381_uncachable_bls12_g2add_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_381_uncachable[fork_Amsterdam-blockchain_test-bls12_g2add-benchmark-gas-value_120M]",
+   "host_s": 1.821,
+   "capped_s": [
+    10.473,
+    8.482,
+    7.588
+   ],
+   "median_s": 8.482,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_point_evaluation_point_evaluation_.json",
+   "name": "tests/benchmark/compute/precompile/test_point_evaluation.py::test_point_evaluation[fork_Amsterdam-blockchain_test-point_evaluation-benchmark-gas-value_120M]",
+   "host_s": 3.379,
+   "capped_s": [
+    9.313,
+    8.218,
+    7.052
+   ],
+   "median_s": 8.218,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_prefetch_cold_storage_benchmark-gas-value_120M_.json",
+   "name": "tests/benchmark/compute/eip7928_block_level_access_lists/test_block_access_list.py::test_prefetch_cold_storage[fork_Amsterdam-blockchain_test-benchmark-gas-value_120M]",
+   "host_s": 0.399,
+   "capped_s": [
+    5.979,
+    8.126,
+    9.941
+   ],
+   "median_s": 8.126,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_ec_pairing_num_pairs_12_.json",
+   "name": "tests/benchmark/compute/precompile/test_alt_bn128.py::test_ec_pairing[fork_Amsterdam-blockchain_test-num_pairs_12-benchmark-gas-value_120M]",
+   "host_s": 2.099,
+   "capped_s": [
+    7.993,
+    7.486,
+    9.312
+   ],
+   "median_s": 7.993,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_bls12_pairing_num_pairs_3_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_pairing[fork_Amsterdam-blockchain_test-num_pairs_3-benchmark-gas-value_120M]",
+   "host_s": 2.124,
+   "capped_s": [
+    7.844,
+    5.461,
+    7.643
+   ],
+   "median_s": 7.643,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_alt_bn128_benchmark_num_pairs_12_.json",
+   "name": "tests/benchmark/compute/precompile/test_alt_bn128.py::test_alt_bn128_benchmark[fork_Amsterdam-blockchain_test-num_pairs_12-benchmark-gas-value_120M]",
+   "host_s": 5.537,
+   "capped_s": [
+    8.935,
+    7.52,
+    6.993
+   ],
+   "median_s": 7.52,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_deploy_then_interact_max_txs-single_contract_.json",
+   "name": "tests/benchmark/compute/eip7928_block_level_access_lists/test_block_access_list.py::test_deploy_then_interact[fork_Amsterdam-blockchain_test-max_txs-single_contract-benchmark-gas-value_120M]",
+   "host_s": 1.951,
+   "capped_s": [
+    11.851,
+    6.415,
+    7.51
+   ],
+   "median_s": 7.51,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_1024-mem_size_256_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_1024-mem_size_256-benchmark-gas-value_120M]",
+   "host_s": 1.174,
+   "capped_s": [
+    8.716,
+    7.466,
+    6.16
+   ],
+   "median_s": 7.466,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_mixed_dependency_graph_max_txs-group_size_5_.json",
+   "name": "tests/benchmark/compute/eip7928_block_level_access_lists/test_block_access_list.py::test_mixed_dependency_graph[fork_Amsterdam-blockchain_test-max_txs-group_size_5-benchmark-gas-value_120M]",
+   "host_s": 1.691,
+   "capped_s": [
+    6.721,
+    7.456,
+    7.548
+   ],
+   "median_s": 7.456,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_storage_access_cold_absent_slots_False-SSTORE_same_value_out_of_gas_.json",
+   "name": "tests/benchmark/compute/instruction/test_storage.py::test_storage_access_cold[fork_Amsterdam-blockchain_test-absent_slots_False-SSTORE same value, out of gas-benchmark-gas-value_120M]",
+   "host_s": 0.689,
+   "capped_s": [
+    8.01,
+    6.756,
+    7.074
+   ],
+   "median_s": 7.074,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_381_uncachable_bls12_g1add_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_381_uncachable[fork_Amsterdam-blockchain_test-bls12_g1add-benchmark-gas-value_120M]",
+   "host_s": 1.495,
+   "capped_s": [
+    7.046,
+    6.52,
+    7.113
+   ],
+   "median_s": 7.046,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_storage_access_cold_absent_slots_False-SSTORE_same_value_.json",
+   "name": "tests/benchmark/compute/instruction/test_storage.py::test_storage_access_cold[fork_Amsterdam-blockchain_test-absent_slots_False-SSTORE same value-benchmark-gas-value_120M]",
+   "host_s": 0.381,
+   "capped_s": [
+    7.057,
+    6.973,
+    6.782
+   ],
+   "median_s": 6.973,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_381_uncachable_bls12_g1msm_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_381_uncachable[fork_Amsterdam-blockchain_test-bls12_g1msm-benchmark-gas-value_120M]",
+   "host_s": 1.968,
+   "capped_s": [
+    6.807,
+    6.672,
+    6.822
+   ],
+   "median_s": 6.807,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_g1_msm_k_16_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_g1_msm[fork_Amsterdam-blockchain_test-k_16-benchmark-gas-value_120M]",
+   "host_s": 2.141,
+   "capped_s": [
+    6.097,
+    8.49,
+    6.587
+   ],
+   "median_s": 6.587,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_1024-mem_size_0_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_1024-mem_size_0-benchmark-gas-value_120M]",
+   "host_s": 1.53,
+   "capped_s": [
+    6.467,
+    7.564,
+    6.245
+   ],
+   "median_s": 6.467,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_pairing_num_pairs_24_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_pairing[fork_Amsterdam-blockchain_test-num_pairs_24-benchmark-gas-value_120M]",
+   "host_s": 1.995,
+   "capped_s": [
+    8.921,
+    6.394,
+    6.119
+   ],
+   "median_s": 6.394,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_arithmetic_opcode_DIV-0_.json",
+   "name": "tests/benchmark/compute/instruction/test_arithmetic.py::test_arithmetic[fork_Amsterdam-blockchain_test-opcode_DIV-0-benchmark-gas-value_120M]",
+   "host_s": 1.844,
+   "capped_s": [
+    6.292,
+    6.182,
+    11.504
+   ],
+   "median_s": 6.292,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_ecrecover_ecrecover_.json",
+   "name": "tests/benchmark/compute/precompile/test_ecrecover.py::test_ecrecover[fork_Amsterdam-blockchain_test-ecrecover-benchmark-gas-value_120M]",
+   "host_s": 1.69,
+   "capped_s": [
+    6.258,
+    6.047,
+    6.274
+   ],
+   "median_s": 6.258,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_mixed_dependency_graph_max_txs-group_size_1_.json",
+   "name": "tests/benchmark/compute/eip7928_block_level_access_lists/test_block_access_list.py::test_mixed_dependency_graph[fork_Amsterdam-blockchain_test-max_txs-group_size_1-benchmark-gas-value_120M]",
+   "host_s": 3.006,
+   "capped_s": [
+    6.255,
+    6.968,
+    5.922
+   ],
+   "median_s": 6.255,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_point_evaluation_uncachable_point_evaluation_.json",
+   "name": "tests/benchmark/compute/precompile/test_point_evaluation.py::test_point_evaluation_uncachable[fork_Amsterdam-blockchain_test-point_evaluation-benchmark-gas-value_120M]",
+   "host_s": 2.834,
+   "capped_s": [
+    6.299,
+    6.073,
+    5.748
+   ],
+   "median_s": 6.073,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_1024-mem_size_32_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_1024-mem_size_32-benchmark-gas-value_120M]",
+   "host_s": 1.419,
+   "capped_s": [
+    6.142,
+    6.069,
+    5.862
+   ],
+   "median_s": 6.069,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_1024-mem_size_1024_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_1024-mem_size_1024-benchmark-gas-value_120M]",
+   "host_s": 1.202,
+   "capped_s": [
+    8.798,
+    5.965,
+    5.434
+   ],
+   "median_s": 5.965,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_alt_bn128_uncachable_ec_add_.json",
+   "name": "tests/benchmark/compute/precompile/test_alt_bn128.py::test_alt_bn128_uncachable[fork_Amsterdam-blockchain_test-ec_add-benchmark-gas-value_120M]",
+   "host_s": 1.749,
+   "capped_s": [
+    5.884,
+    5.652,
+    7.49
+   ],
+   "median_s": 5.884,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_storage_access_cold_absent_slots_False-SSLOAD_.json",
+   "name": "tests/benchmark/compute/instruction/test_storage.py::test_storage_access_cold[fork_Amsterdam-blockchain_test-absent_slots_False-SSLOAD-benchmark-gas-value_120M]",
+   "host_s": 0.445,
+   "capped_s": [
+    5.71,
+    5.568,
+    5.947
+   ],
+   "median_s": 5.71,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_modexp_mod_32_exp_65_.json",
+   "name": "tests/benchmark/compute/precompile/test_modexp.py::test_modexp[fork_Amsterdam-blockchain_test-mod_32_exp_65-benchmark-gas-value_120M]",
+   "host_s": 1.814,
+   "capped_s": [
+    5.692,
+    6.67,
+    5.183
+   ],
+   "median_s": 5.692,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_blake2f_uncachable_num_rounds_6_.json",
+   "name": "tests/benchmark/compute/precompile/test_blake2f.py::test_blake2f_uncachable[fork_Amsterdam-blockchain_test-num_rounds_6-benchmark-gas-value_120M]",
+   "host_s": 0.254,
+   "capped_s": [
+    5.972,
+    5.654,
+    5.451
+   ],
+   "median_s": 5.654,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_mod_arithmetic_opcode_MULMOD-mod_bits_191_.json",
+   "name": "tests/benchmark/compute/instruction/test_arithmetic.py::test_mod_arithmetic[fork_Amsterdam-blockchain_test-opcode_MULMOD-mod_bits_191-benchmark-gas-value_120M]",
+   "host_s": 1.683,
+   "capped_s": [
+    6.265,
+    5.252,
+    5.64
+   ],
+   "median_s": 5.64,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_bls12_g1_msm_k_64_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_g1_msm[fork_Amsterdam-blockchain_test-k_64-benchmark-gas-value_120M]",
+   "host_s": 1.664,
+   "capped_s": [
+    6.062,
+    5.557,
+    5.366
+   ],
+   "median_s": 5.557,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_0-mem_size_1024_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_0-mem_size_1024-benchmark-gas-value_120M]",
+   "host_s": 0.257,
+   "capped_s": [
+    6.145,
+    4.589,
+    5.463
+   ],
+   "median_s": 5.463,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bn128_pairings_amortized_benchmark-gas-value_120M_.json",
+   "name": "tests/benchmark/compute/precompile/test_alt_bn128.py::test_bn128_pairings_amortized[fork_Amsterdam-blockchain_test-benchmark-gas-value_120M]",
+   "host_s": 3.07,
+   "capped_s": [
+    5.868,
+    5.256,
+    5.46
+   ],
+   "median_s": 5.46,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_blake2f_uncachable_num_rounds_24_.json",
+   "name": "tests/benchmark/compute/precompile/test_blake2f.py::test_blake2f_uncachable[fork_Amsterdam-blockchain_test-num_rounds_24-benchmark-gas-value_120M]",
+   "host_s": 0.33,
+   "capped_s": [
+    4.976,
+    5.138,
+    5.252
+   ],
+   "median_s": 5.138,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_381_uncachable_bls12_g2msm_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_381_uncachable[fork_Amsterdam-blockchain_test-bls12_g2msm-benchmark-gas-value_120M]",
+   "host_s": 1.59,
+   "capped_s": [
+    4.977,
+    4.775,
+    5.896
+   ],
+   "median_s": 4.977,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  },
+  {
+   "file": "test_bls12_pairing_num_pairs_1_.json",
+   "name": "tests/benchmark/compute/precompile/test_bls12_381.py::test_bls12_pairing[fork_Amsterdam-blockchain_test-num_pairs_1-benchmark-gas-value_120M]",
+   "host_s": 2.247,
+   "capped_s": [
+    4.383,
+    4.661,
+    6.334
+   ],
+   "median_s": 4.661,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": false
+  },
+  {
+   "file": "test_keccak_diff_mem_msg_sizes_msg_size_0-mem_size_32_.json",
+   "name": "tests/benchmark/compute/instruction/test_keccak.py::test_keccak_diff_mem_msg_sizes[fork_Amsterdam-blockchain_test-msg_size_0-mem_size_32-benchmark-gas-value_120M]",
+   "host_s": 0.143,
+   "capped_s": [
+    4.483,
+    4.124,
+    4.268
+   ],
+   "median_s": 4.268,
+   "outcomes": [
+    "pass",
+    "pass",
+    "pass"
+   ],
+   "in_geth_reference": true
+  }
+ ],
+ "date": "2026-11-17"
+}

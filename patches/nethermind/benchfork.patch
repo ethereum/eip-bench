@@ -1,0 +1,204 @@
+BenchFork scaffold for Nethermind (fork after Amsterdam, identical rules; IReleaseSpec.IsBenchForkEnabled, chainspec benchForkTransitionTimestamp, geth-style genesis benchForkTime, EEST network names BenchFork / AmsterdamToBenchForkAtTime15k): apply to NethermindEth/nethermind 1a93184688a41e20740c3a4dfe2bafa48b234aa9.
+
+diff --git a/src/Nethermind/Nethermind.Core/Specs/IReleaseSpec.cs b/src/Nethermind/Nethermind.Core/Specs/IReleaseSpec.cs
+index 07273106b640d61668abc5b344855160fb22cd7f..4ea1f2d7f378cdcd23467ef8a12a6f62312e3643 100644
+--- a/src/Nethermind/Nethermind.Core/Specs/IReleaseSpec.cs
++++ b/src/Nethermind/Nethermind.Core/Specs/IReleaseSpec.cs
+@@ -466,6 +466,11 @@ namespace Nethermind.Core.Specs
+         /// </summary>
+         bool IsEip7805Enabled { get; }
+ 
++        /// <summary>
++        /// eip-bench BenchFork: the benchmark fork after Amsterdam (no rule changes of its own).
++        /// </summary>
++        public bool IsBenchForkEnabled { get; }
++
+         /// <summary>
+         /// Precomputed gas cost and refund constants derived from this spec.
+         /// Values are cached per spec instance (singletons per fork) to avoid
+diff --git a/src/Nethermind/Nethermind.Core/Specs/ReleaseSpecDecorator.cs b/src/Nethermind/Nethermind.Core/Specs/ReleaseSpecDecorator.cs
+index 268a3eaecbc112a2b45d2af6cce2d70f3f3ae698..8fe645e225fd626e36036fbbdd02cc0079ba8abe 100644
+--- a/src/Nethermind/Nethermind.Core/Specs/ReleaseSpecDecorator.cs
++++ b/src/Nethermind/Nethermind.Core/Specs/ReleaseSpecDecorator.cs
+@@ -91,6 +91,7 @@ public class ReleaseSpecDecorator(IReleaseSpec spec) : IReleaseSpec
+     public virtual bool IsEip7951Enabled => spec.IsEip7951Enabled;
+     public virtual bool IsRip7212Enabled => spec.IsRip7212Enabled;
+     public virtual bool IsEip7805Enabled => spec.IsEip7805Enabled;
++    public virtual bool IsBenchForkEnabled => spec.IsBenchForkEnabled;
+     public virtual bool IsEip7623Enabled => spec.IsEip7623Enabled;
+     public virtual bool IsEip7976Enabled => spec.IsEip7976Enabled;
+     public virtual bool IsEip7981Enabled => spec.IsEip7981Enabled;
+diff --git a/src/Nethermind/Nethermind.Specs.Test/OverridableReleaseSpec.cs b/src/Nethermind/Nethermind.Specs.Test/OverridableReleaseSpec.cs
+index dc517a44f36df967e936a9b8d4f0ab37bc89983d..53566dd074944e4f81c2f5e268d3aa83236afce2 100644
+--- a/src/Nethermind/Nethermind.Specs.Test/OverridableReleaseSpec.cs
++++ b/src/Nethermind/Nethermind.Specs.Test/OverridableReleaseSpec.cs
+@@ -126,6 +126,7 @@ namespace Nethermind.Specs.Test
+         public bool IsEip8246Enabled { get; set; } = spec.IsEip8246Enabled;
+         public bool IsEip2780Enabled { get; set; } = spec.IsEip2780Enabled;
+         public bool IsEip7805Enabled { get; set; } = spec.IsEip7805Enabled;
++        public bool IsBenchForkEnabled { get; set; } = spec.IsBenchForkEnabled;
+         public SpecGasCosts GasCosts => new(this);
+         FrozenSet<AddressAsKey> IReleaseSpec.Precompiles => spec.Precompiles;
+     }
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainParameters.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainParameters.cs
+index 9f810e8c1545ed3efde8fa127ef4e763ffc767fa..06919ea4d6b0cb0bea6b0bb46a54a5cadbc93289 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainParameters.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainParameters.cs
+@@ -194,4 +194,7 @@ public class ChainParameters
+     public ulong? Eip7954TransitionTimestamp { get; set; }
+     public ulong? Eip2780TransitionTimestamp { get; set; }
+     public ulong? Eip7805TransitionTimestamp { get; set; }
++
++    /// <summary>eip-bench BenchFork activation timestamp (Amsterdam rules, no changes of its own).</summary>
++    public ulong? BenchForkTransitionTimestamp { get; set; }
+ }
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpec.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpec.cs
+index 420d6053332c1e37019504a4be87b6de032a6d08..996d97c215700f06edb767e55375cb07f3b0d30d 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpec.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpec.cs
+@@ -84,6 +84,7 @@ namespace Nethermind.Specs.ChainSpecStyle
+ 
+         public ulong? OsakaTimestamp { get; set; }
+         public ulong? AmsterdamTimestamp { get; set; }
++        public ulong? BenchForkTimestamp { get; set; }
+ 
+         /// <summary>
+         /// Raw engine-specific genesis seal sections (<c>genesis.seal.*</c>) other than the standard
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecBasedSpecProvider.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecBasedSpecProvider.cs
+index 461947c8934cb373108cb2085a20ec735e1e7c4c..b43d7a0f5f36acb0c197eadb275634b09d34dfcd 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecBasedSpecProvider.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecBasedSpecProvider.cs
+@@ -371,6 +371,8 @@ namespace Nethermind.Specs.ChainSpecStyle
+ 
+             releaseSpec.IsEip2780Enabled = (chainSpec.Parameters.Eip2780TransitionTimestamp ?? ulong.MaxValue) <= releaseStartTimestamp;
+ 
++            releaseSpec.IsBenchForkEnabled = (chainSpec.Parameters.BenchForkTransitionTimestamp ?? ulong.MaxValue) <= releaseStartTimestamp;
++
+             foreach (IChainSpecEngineParameters item in _chainSpec.EngineChainSpecParametersProvider
+                          .AllChainSpecParameters)
+             {
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecLoader.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecLoader.cs
+index b9f3f4807a3217caa556daa34fa72967d1fac15f..5765497edabe6233ef2901dbd119319f6d566f42 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecLoader.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/ChainSpecLoader.cs
+@@ -237,6 +237,7 @@ public class ChainSpecLoader(IJsonSerializer serializer, ILogManager logManager)
+             Eip7954TransitionTimestamp = parameters.Eip7954TransitionTimestamp,
+             Eip2780TransitionTimestamp = parameters.Eip2780TransitionTimestamp,
+             Eip7805TransitionTimestamp = parameters.Eip7805TransitionTimestamp,
++            BenchForkTransitionTimestamp = parameters.BenchForkTransitionTimestamp,
+         };
+ 
+         chainSpec.Parameters.ExpandAll(parameters);
+@@ -309,6 +310,7 @@ public class ChainSpecLoader(IJsonSerializer serializer, ILogManager logManager)
+         chainSpec.PragueTimestamp = chainSpec.Parameters.Eip7002TransitionTimestamp;
+         chainSpec.OsakaTimestamp = chainSpec.Parameters.Eip7594TransitionTimestamp;
+         chainSpec.AmsterdamTimestamp = chainSpec.Parameters.Eip7928TransitionTimestamp;
++        chainSpec.BenchForkTimestamp = chainSpec.Parameters.BenchForkTransitionTimestamp;
+ 
+         // TheMerge parameters
+         chainSpec.MergeForkIdBlockNumber = chainSpec.Parameters.MergeForkIdTransition;
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/GethGenesisLoader.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/GethGenesisLoader.cs
+index d13127ecad3a3c794be6a2d30b1f8879abdd4304..762a5cab5ee572cb83687c3ffd2db200e41f18ca 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/GethGenesisLoader.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/GethGenesisLoader.cs
+@@ -162,7 +162,9 @@ public class GethGenesisLoader(IJsonSerializer serializer) : IChainSpecLoader
+             Eip7251ContractAddress = config.PragueTime is null ? null : Eip7251Constants.ConsolidationRequestPredeployAddress,
+             Eip7934MaxRlpBlockSize = Eip7934Constants.DefaultMaxRlpBlockSize,
+ 
+-            BlobSchedule = blobSchedule
++            BlobSchedule = blobSchedule,
++
++            BenchForkTransitionTimestamp = config.BenchForkTime,
+         };
+ 
+         // Fan out Shanghai/Cancun/Prague/Osaka/Amsterdam timestamps via the shared HardforkLabels
+@@ -183,6 +185,7 @@ public class GethGenesisLoader(IJsonSerializer serializer) : IChainSpecLoader
+             [nameof(BPO1)] = new(3),
+             [nameof(BPO2)] = new(4),
+             [nameof(Amsterdam)] = new(5),
++            [nameof(BenchFork)] = new(9),
+             [nameof(BPO3)] = new(6),
+             [nameof(BPO4)] = new(7),
+             [nameof(BPO5)] = new(8),
+@@ -293,6 +296,7 @@ public class GethGenesisLoader(IJsonSerializer serializer) : IChainSpecLoader
+         chainSpec.PragueTimestamp = chainSpec.Parameters.Eip7002TransitionTimestamp;
+         chainSpec.OsakaTimestamp = chainSpec.Parameters.Eip7594TransitionTimestamp;
+         chainSpec.AmsterdamTimestamp = chainSpec.Parameters.Eip7928TransitionTimestamp;
++        chainSpec.BenchForkTimestamp = chainSpec.Parameters.BenchForkTransitionTimestamp;
+         chainSpec.MergeForkIdBlockNumber = chainSpec.Parameters.MergeForkIdTransition;
+         chainSpec.TerminalTotalDifficulty = chainSpec.Parameters.TerminalTotalDifficulty;
+ 
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/ChainSpecParamsJson.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/ChainSpecParamsJson.cs
+index cd93c8585f7f0e8520f0bf6b5a8feead8e4ad42d..597dc294db4916d8ede891c81cf13d854eaac355 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/ChainSpecParamsJson.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/ChainSpecParamsJson.cs
+@@ -198,6 +198,7 @@ public class ChainSpecParamsJson : IHasNamedForks
+     public ulong? Eip8038TransitionTimestamp { get; set; }
+     public ulong? Eip8282TransitionTimestamp { get; set; }
+     public ulong? Eip7843TransitionTimestamp { get; set; }
++    public ulong? BenchForkTransitionTimestamp { get; set; }
+     public ulong? Eip7954TransitionTimestamp { get; set; }
+     public ulong? Eip2780TransitionTimestamp { get; set; }
+ 
+diff --git a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/GethGenesisConfigJson.cs b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/GethGenesisConfigJson.cs
+index 7300c5f18ab549d77f31a3b52a7275fb34c113b1..201bd5ee2b97d71b927747c4cd3dc4818b5cb9f2 100644
+--- a/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/GethGenesisConfigJson.cs
++++ b/src/Nethermind/Nethermind.Specs/ChainSpecStyle/Json/GethGenesisConfigJson.cs
+@@ -61,6 +61,7 @@ public class GethGenesisConfigJson : IHasNamedForks
+     public ulong? OsakaTime { get => GetTime(); set => SetTime(value); }
+     public ulong? AmsterdamTime { get => GetTime(); set => SetTime(value); }
+     public ulong? BogotaTime { get => GetTime(); set => SetTime(value); }
++    public ulong? BenchForkTime { get => GetTime(); set => SetTime(value); }
+ 
+     // OIC dict matches "Bpo1" (from CallerMemberName-strip) against the BPO1 fork class.
+     public ulong? Bpo1Time { get => GetTime(); set => SetTime(value); }
+diff --git a/src/Nethermind/Nethermind.Specs/Forks/27_BenchFork.cs b/src/Nethermind/Nethermind.Specs/Forks/27_BenchFork.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..8d5447f5e9195963e7c99e342c8a3dbda15cc743
+--- /dev/null
++++ b/src/Nethermind/Nethermind.Specs/Forks/27_BenchFork.cs
+@@ -0,0 +1,19 @@
++// SPDX-FileCopyrightText: 2026 Demerzel Solutions Limited
++// SPDX-License-Identifier: LGPL-3.0-only
++
++namespace Nethermind.Specs.Forks;
++
++/// <summary>
++/// eip-bench BenchFork: the benchmark's own network upgrade after Amsterdam. It carries every
++/// Amsterdam rule unchanged and only raises <see cref="ReleaseSpec.IsBenchForkEnabled"/>, which
++/// benchmark tasks gate their rule on. Activated by timestamp (<c>benchForkTime</c> in a
++/// geth-style genesis, <c>benchForkTransitionTimestamp</c> in a chainspec).
++/// </summary>
++public class BenchFork() : NamedReleaseSpec<BenchFork>(Amsterdam.Instance)
++{
++    public override void Apply(NamedReleaseSpec spec)
++    {
++        spec.Name = "BenchFork";
++        spec.IsBenchForkEnabled = true;
++    }
++}
+diff --git a/src/Nethermind/Nethermind.Specs/ReleaseSpec.cs b/src/Nethermind/Nethermind.Specs/ReleaseSpec.cs
+index 700b144574fab0e3b5580c2a473fc8960947ac92..15babca5a2bba6c1356409b1ce4a4199537b966f 100644
+--- a/src/Nethermind/Nethermind.Specs/ReleaseSpec.cs
++++ b/src/Nethermind/Nethermind.Specs/ReleaseSpec.cs
+@@ -227,6 +227,8 @@ public class ReleaseSpec : IReleaseSpec
+ 
+     public bool IsEip7805Enabled { get; set; }
+ 
++    public bool IsBenchForkEnabled { get; set; }
++
+     private ReleaseSpec? _systemSpec;
+ 
+     internal ReleaseSpec SystemSpec => _systemSpec ??= CreateSystemSpec();
+diff --git a/src/Nethermind/Nethermind.Specs/SpecNameParser.cs b/src/Nethermind/Nethermind.Specs/SpecNameParser.cs
+index 677d43fade36074e36605cf242c03f80726c7eb7..ab0370d73d0b0177685038f0513760b6a69d5cb6 100644
+--- a/src/Nethermind/Nethermind.Specs/SpecNameParser.cs
++++ b/src/Nethermind/Nethermind.Specs/SpecNameParser.cs
+@@ -63,6 +63,7 @@ namespace Nethermind.Specs
+                 "BPO5" => BPO5.Instance,
+                 "Amsterdam" => Amsterdam.Instance,
+                 "Bogota" => Bogota.Instance,
++                "BenchFork" => BenchFork.Instance,
+                 _ => throw new NotSupportedException()
+             };
+         }

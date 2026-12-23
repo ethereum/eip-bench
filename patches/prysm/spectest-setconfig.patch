@@ -1,0 +1,118 @@
+BenchFork runners for c3; SetConfig can schedule BenchFork at epoch 0. Apply after patches/prysm/benchfork.patch.
+
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..dca39137d6098b5486d976a8d0d43d2de9bc7df4
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_RegistryUpdates(t *testing.T) {
++	epoch_processing.RunRegistryUpdatesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..89da5bb32f49e2ac32449ba601e09f50ffcb36f6
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_RegistryUpdates(t *testing.T) {
++	epoch_processing.RunRegistryUpdatesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/shared/gloas/epoch_processing/registry_updates.go b/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
+index c5e56a29e8c4d18f050962ef4e745f89785e2280..4b4afd972019d8ff702dcba09f1395a3e6e9595b 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
+@@ -8,15 +8,25 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunRegistryUpdatesTests executes "epoch_processing/registry_updates" tests.
+ func RunRegistryUpdatesTests(t *testing.T, config string) {
++	RunRegistryUpdatesTestsForFork(t, config, "gloas")
++}
++
++// RunRegistryUpdatesTestsForFork runs "epoch_processing/registry_updates" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunRegistryUpdatesTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/registry_updates/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/registry_updates/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/sanity/slot_processing.go b/testing/spectest/shared/gloas/sanity/slot_processing.go
+index 1e5ba8ea7eaf9ed6c62d5f0d93f5757f45db5b2c..c09ec4f1d5c596275746b20e32876d62a9f22cbf 100644
+--- a/testing/spectest/shared/gloas/sanity/slot_processing.go
++++ b/testing/spectest/shared/gloas/sanity/slot_processing.go
+@@ -25,6 +25,9 @@ func RunSlotProcessingTests(t *testing.T, config string) {
+ 
+ // RunSlotProcessingTestsForFork executes "sanity/slots" tests of a Gloas-schema fork ("gloas" or "benchfork").
+ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+ 	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "sanity/slots/pyspec_tests")
+diff --git a/testing/spectest/utils/config.go b/testing/spectest/utils/config.go
+index 35983d65273e033d75a1ac77739b48289f00bb6f..5c5cd27862591fa7eadc16d62e058e68091d0357 100644
+--- a/testing/spectest/utils/config.go
++++ b/testing/spectest/utils/config.go
+@@ -11,13 +11,30 @@ import (
+ 
+ // SetConfig sets the global params for spec tests depending on the option chosen.
+ // Provides reset function allowing to get back to the previous configuration at the end of a test.
++// BenchForkFromGenesis makes SetConfig schedule BenchFork at epoch 0 (tests of the benchfork vectors).
++var BenchForkFromGenesis bool
++
++// UseBenchFork turns BenchForkFromGenesis on for the duration of the test.
++func UseBenchFork(t testing.TB) {
++	BenchForkFromGenesis = true
++	t.Cleanup(func() { BenchForkFromGenesis = false })
++}
++
+ func SetConfig(t testing.TB, config string) error {
+ 	switch config {
+ 	case "minimal":
+-		params.OverrideBeaconConfig(params.MinimalSpecConfig().Copy())
++		cfg := params.MinimalSpecConfig().Copy()
++		if BenchForkFromGenesis {
++			cfg.BenchForkEpoch = 0
++		}
++		params.OverrideBeaconConfig(cfg)
+ 		return nil
+ 	case "mainnet":
+-		params.OverrideBeaconConfig(params.MainnetConfig())
++		cfg := params.MainnetConfig().Copy()
++		if BenchForkFromGenesis {
++			cfg.BenchForkEpoch = 0
++		}
++		params.OverrideBeaconConfig(cfg)
+ 		return nil
+ 	case "":
+ 		return errors.New("no config provided")

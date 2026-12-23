@@ -1,0 +1,60 @@
+# syntax=docker/dockerfile:1
+# Agent sandbox image for tasks run with --cl-client lighthouse: the harness's agent image (agent_sandbox.IMAGE: Go + the
+# geth/Prysm caches, prysm-gen, claude/codex, non-root `agent` user with the host uid) plus Lighthouse's toolchain, every
+# crate of the pin fetched and a warm cargo target, all taken from the scoring image so the agent can build offline
+# (CARGO_NET_OFFLINE). The agent's builds use CARGO_TARGET_DIR=/opt/cargo-target: dependencies are already compiled
+# there (release profile, the gate's and the ef_tests' feature sets), only the workspace crates rebuild.
+#   docker build -f sandbox/lighthouse/Dockerfile.agent -t eipbench/agent-lighthouse:latest \
+#     --build-arg LH_IMAGE=eipbench/lighthouse:<pin12> sandbox/lighthouse
+ARG LH_IMAGE=eipbench/lighthouse:pinned
+ARG AGENT_IMAGE=eipbench/agent:v2
+FROM ${LH_IMAGE} AS lh
+
+FROM ${AGENT_IMAGE}
+USER root
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends cmake libclang-dev clang pkg-config \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=lh /usr/local/rustup /usr/local/rustup
+COPY --from=lh /opt/deposit_contract /opt/deposit_contract
+COPY --from=lh --chown=agent /usr/local/cargo /usr/local/cargo
+COPY --from=lh --chown=agent /target /opt/cargo-target
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    PATH=/usr/local/cargo/bin:$PATH \
+    CARGO_NET_OFFLINE=true \
+    CARGO_NET_GIT_FETCH_WITH_CLI=true \
+    CARGO_INCREMENTAL=1 \
+    CARGO_TARGET_DIR=/opt/cargo-target \
+    LIGHTHOUSE_DEPOSIT_CONTRACT_SPEC_URL=file:///opt/deposit_contract/validator_registration.json \
+    LIGHTHOUSE_DEPOSIT_CONTRACT_TESTNET_URL=file:///opt/deposit_contract/unsafe_validator_registration.json
+# Link-time libraries the generic agent image (golang:bookworm) lacks: the warm target's build scripts ran in the scoring
+# image (rust:bookworm, which ships zlib1g-dev), where libz-sys chose the system zlib, so the lighthouse binary (and any
+# test binary that pulls libz-sys) links -lz. Without zlib1g-dev the agent's `cargo build --release -p lighthouse` failed
+# with "rust-lld: error: unable to find library -lz". The probe links every non-static library the warm target's build
+# scripts ask for (cargo:rustc-link-lib in release/build/*/output: z and stdc++ at the pin), so a missing one fails here.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends zlib1g-dev \
+ && rm -rf /var/lib/apt/lists/* \
+ && cargo --version && rustc --version \
+ && libs="$(cat /opt/cargo-target/release/build/*/output | sed -n -E 's/^cargo::?rustc-link-lib=(dylib=)?([A-Za-z0-9_.+-]+)$/\2/p' | sort -u)" \
+ && echo "dynamic libraries the warm target links:" $libs \
+ && printf 'fn main() {}\n' > /tmp/probe.rs \
+ && rustc $(for l in $libs; do printf -- '-Clink-arg=-l%s ' "$l"; done) -o /tmp/probe /tmp/probe.rs && /tmp/probe \
+ && rm /tmp/probe /tmp/probe.rs
+# rustfmt: the rust image's minimal profile (the toolchain copied from the scoring image) has none, so agents' `cargo fmt`
+# failed ("rustfmt is not installed"; 2026-12-01). Added here, not in the scoring image, so the scoring and warmed images
+# keep their contents and keys. Root still: /usr/local/rustup is root's.
+RUN rustup component add rustfmt && rustfmt --version
+USER agent
+# Offline additions (2026-12-09), appended so a rebuild reuses every layer above: clippy for every toolchain the image
+# has (Lighthouse's too, on Lighthouse's agent image), and the OpenSSL headers for crates that build openssl-sys. Agents
+# found neither offline ("clippy is not installed for this toolchain", "could not find directory of OpenSSL
+# installation"). Network at image build time only; the agent's container stays offline. Root: /usr/local/rustup is
+# root's; rustup runs with the CARGO_HOME it was installed in.
+USER root
+RUN apt-get update -qq && apt-get install -y --no-install-recommends libssl-dev && rm -rf /var/lib/apt/lists/* \
+ && for t in $(rustup toolchain list | cut -d' ' -f1); do \
+      CARGO_HOME=/usr/local/cargo rustup component add --toolchain "$t" clippy rustfmt || exit 1; done
+USER agent
+RUN for t in $(rustup toolchain list | cut -d' ' -f1); do rustup run "$t" cargo clippy --version || exit 1; done

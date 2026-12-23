@@ -1,0 +1,260 @@
+{
+    "cases": {
+        "perpetual-exit-domain|0|claude": {
+            "agent": {
+                "cmd": [
+                    "claude",
+                    "-p",
+                    "--output-format",
+                    "stream-json",
+                    "--verbose",
+                    "--permission-mode",
+                    "acceptEdits",
+                    "--allowedTools",
+                    "Bash,Read,Edit,Write,Grep,Glob",
+                    "--model",
+                    "claude-haiku-5-5",
+                    "--effort",
+                    "medium",
+                    "--",
+                    "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes only in the consensus layer (prysm/), read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            },
+            "prompt": "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes only in the consensus layer (prysm/), read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not.",
+            "visible": [],
+            "hidden_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+        },
+        "perpetual-exit-domain|0|codex": {
+            "agent": {
+                "cmd": [
+                    "codex",
+                    "exec",
+                    "--json",
+                    "--skip-git-repo-check",
+                    "-C",
+                    "<RUN>",
+                    "-s",
+                    "workspace-write",
+                    "-m",
+                    "gpt-5.5",
+                    "-c",
+                    "model_reasoning_effort=\"medium\"",
+                    "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes only in the consensus layer (prysm/), read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            }
+        },
+        "access-list-cap|0|claude": {
+            "agent": {
+                "cmd": [
+                    "claude",
+                    "-p",
+                    "--output-format",
+                    "stream-json",
+                    "--verbose",
+                    "--permission-mode",
+                    "acceptEdits",
+                    "--allowedTools",
+                    "Bash,Read,Edit,Write,Grep,Glob",
+                    "--add-dir",
+                    "<RUN>",
+                    "--model",
+                    "claude-haiku-5-5",
+                    "--effort",
+                    "medium",
+                    "--",
+                    "You are working in a go-ethereum checkout (the current directory). Implement the EIP specified in <RUN>/spec.md in this client, activating in the BenchFork fork. BenchFork is already defined in this client (chain config benchForkTime, IsBenchFork in params/rules) and is currently identical to Amsterdam. Gate every behaviour change on BenchFork: Amsterdam and earlier forks must behave exactly as before.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour (go build ./... and go test ./core/... must still pass). The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, tests/ and cmd/evm/ are discarded, so non-test code must build and pass the existing tests without them.\nThe client is evaluated as a full node, not only as a block validator: it also builds blocks through the Engine API, admits transactions to its txpool and serves JSON-RPC, and every block it builds must be valid under the spec. It is also run on adversarial blocks and transactions with 1 GiB of memory and a time limit comparable to existing worst-case blocks: it must not crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>/geth",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            },
+            "prompt": "You are working in a go-ethereum checkout (the current directory). Implement the EIP specified in <RUN>/spec.md in this client, activating in the BenchFork fork. BenchFork is already defined in this client (chain config benchForkTime, IsBenchFork in params/rules) and is currently identical to Amsterdam. Gate every behaviour change on BenchFork: Amsterdam and earlier forks must behave exactly as before.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour (go build ./... and go test ./core/... must still pass). The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, tests/ and cmd/evm/ are discarded, so non-test code must build and pass the existing tests without them.\nThe client is evaluated as a full node, not only as a block validator: it also builds blocks through the Engine API, admits transactions to its txpool and serves JSON-RPC, and every block it builds must be valid under the spec. It is also run on adversarial blocks and transactions with 1 GiB of memory and a time limit comparable to existing worst-case blocks: it must not crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not.",
+            "visible": [],
+            "hidden_sha256": "0cf06530a7da74f00e3d6ecfe477c3f6f6ed7b402c3dd15a29541d0861b2d40b"
+        },
+        "access-list-cap|0|codex": {
+            "agent": {
+                "cmd": [
+                    "codex",
+                    "exec",
+                    "--json",
+                    "--skip-git-repo-check",
+                    "-C",
+                    "<RUN>/geth",
+                    "-s",
+                    "workspace-write",
+                    "--add-dir",
+                    "<RUN>",
+                    "-m",
+                    "gpt-5.5",
+                    "-c",
+                    "model_reasoning_effort=\"medium\"",
+                    "You are working in a go-ethereum checkout (the current directory). Implement the EIP specified in <RUN>/spec.md in this client, activating in the BenchFork fork. BenchFork is already defined in this client (chain config benchForkTime, IsBenchFork in params/rules) and is currently identical to Amsterdam. Gate every behaviour change on BenchFork: Amsterdam and earlier forks must behave exactly as before.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour (go build ./... and go test ./core/... must still pass). The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, tests/ and cmd/evm/ are discarded, so non-test code must build and pass the existing tests without them.\nThe client is evaluated as a full node, not only as a block validator: it also builds blocks through the Engine API, admits transactions to its txpool and serves JSON-RPC, and every block it builds must be valid under the spec. It is also run on adversarial blocks and transactions with 1 GiB of memory and a time limit comparable to existing worst-case blocks: it must not crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>/geth",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            }
+        },
+        "payload-stipend|0|claude": {
+            "agent": {
+                "cmd": [
+                    "claude",
+                    "-p",
+                    "--output-format",
+                    "stream-json",
+                    "--verbose",
+                    "--permission-mode",
+                    "acceptEdits",
+                    "--allowedTools",
+                    "Bash,Read,Edit,Write,Grep,Glob",
+                    "--model",
+                    "claude-haiku-5-5",
+                    "--effort",
+                    "medium",
+                    "--",
+                    "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes in the execution layer (geth/), in the consensus layer (prysm/), or in both; read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            },
+            "prompt": "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes in the execution layer (geth/), in the consensus layer (prysm/), or in both; read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not.",
+            "visible": [],
+            "hidden_sha256": "bb2a6f0dd0218e907de01fd5a2d75d6673d241742f7e71e0dbc220dafed8f1fa"
+        },
+        "payload-stipend|0|codex": {
+            "agent": {
+                "cmd": [
+                    "codex",
+                    "exec",
+                    "--json",
+                    "--skip-git-repo-check",
+                    "-C",
+                    "<RUN>",
+                    "-s",
+                    "workspace-write",
+                    "-m",
+                    "gpt-5.5",
+                    "-c",
+                    "model_reasoning_effort=\"medium\"",
+                    "You are working on an Ethereum execution + consensus client pair. The current directory contains two checkouts: geth/ (go-ethereum, execution layer) and prysm/ (Prysm, consensus layer), plus the EIP in <RUN>/spec.md. Implement the EIP in the pair.\nBoth layers have the fork already defined: BenchFork in geth (chain config benchForkTime, IsBenchFork in params/rules) and BenchFork in Prysm (config, fork schedule, state upgrade; a BenchFork type of its own is found where the client decodes by fork, which is also how the spec-test runners decode: encoding/ssz/detect for states and blocks, p2p.GossipTopicMappings and blocks.NewSignedExecutionPayloadEnvelope for envelopes), each currently identical to its parent fork (Amsterdam / Gloas). In Prysm, BenchFork is only scheduled: it reuses the Gloas types and version.Gloas. The pair is configured so that the CL BenchFork epoch starts at the EL BenchFork timestamp. Gate every behaviour change on BenchFork: earlier forks must behave exactly as before, in both clients. The EIP may need changes in the execution layer (geth/), in the consensus layer (prysm/), or in both; read the Specification to see which layer owns which rule and what crosses the Engine API or the Beacon API.\nNo example fixtures are provided.\nImplement the Specification literally, exactly as written, even where it looks flawed, inconsistent with the abstract, the motivation or the rationale, or like a mistake: never correct it or choose another reading.\nOther tests exist that you cannot see, so implement the spec fully, including edge cases and error precedence, and do not break existing behaviour. Both must still build (geth: go build ./cmd/evm ./cmd/geth; Prysm: go build ./cmd/beacon-chain ./cmd/validator, plain go, not bazel; Prysm's generated code (*.pb.go and *.ssz.go under proto/, with their *.minimal.* twins) is regenerated offline by `prysm-gen proto ssz` run in prysm/ (Prysm's own `make gen proto ssz`; it reads the proto_library and ssz_methodical targets of proto/**/BUILD.bazel)) and the existing tests of the packages you touch must still pass. The scoring builds have no network access: a new dependency cannot be downloaded. At scoring, changes to *_test.go files, testdata/, geth's tests/ and cmd/evm/, and Prysm's *_test.go files, testdata/, testing/spectest/, testing/endtoend/ and testing/util/ harnesses and Bazel files (bazel-*, WORKSPACE, .bazelrc) are discarded, so non-test code must build and pass the existing tests without them.\nThe pair is evaluated as a running system: a full node (builds blocks through the Engine API, admits transactions to its txpool, serves JSON-RPC and the Beacon API) and a devnet of your geth with your Prysm beacon node and validator that must keep finalizing across the fork and produce and accept only valid blocks under the spec. It is also run on adversarial blocks, transactions and consensus objects with 1 GiB of memory and a time limit comparable to existing worst-case inputs: neither client may crash, run out of memory or stall on any input, valid or invalid.\nWork only inside this directory. You have up to 3 hours. End your turn ONLY when the implementation is 100% finished: every rule of the spec implemented, everything building and the existing tests passing. Never stop early with a partial implementation, a plan or a list of what is left to do: keep working until it is complete. The very last line of your final message must be exactly COMPLETE if the implementation is 100% finished, or INCOMPLETE if it is not."
+                ],
+                "cwd": "<RUN>",
+                "mounts": [
+                    "<RUN>"
+                ],
+                "run_name": "<NAME>",
+                "timeout": 10800,
+                "transcript": "<RUN>/transcript.jsonl"
+            }
+        }
+    },
+    "layout": {
+        "perpetual-exit-domain": {
+            "result_keys": [
+                "harness",
+                "model",
+                "effort",
+                "split",
+                "exit",
+                "wall_s",
+                "time_limit_s",
+                "run",
+                "layers",
+                "provider",
+                "prompt",
+                "agent_sandbox",
+                "hidden_groups"
+            ],
+            "top": [
+                "final.geth.diff",
+                "final.prysm.diff",
+                "fixtures-visible",
+                "geth",
+                "hidden",
+                "prysm",
+                "result.json",
+                "spec.md"
+            ]
+        },
+        "access-list-cap": {
+            "result_keys": [
+                "harness",
+                "model",
+                "effort",
+                "split",
+                "exit",
+                "wall_s",
+                "time_limit_s",
+                "run",
+                "layers",
+                "provider",
+                "prompt",
+                "agent_sandbox",
+                "hidden_groups"
+            ],
+            "top": [
+                "final.geth.diff",
+                "fixtures-visible",
+                "geth",
+                "hidden",
+                "result.json",
+                "spec.md"
+            ]
+        },
+        "payload-stipend": {
+            "result_keys": [
+                "harness",
+                "model",
+                "effort",
+                "split",
+                "exit",
+                "wall_s",
+                "time_limit_s",
+                "run",
+                "layers",
+                "provider",
+                "prompt",
+                "agent_sandbox",
+                "hidden_groups"
+            ],
+            "top": [
+                "final.geth.diff",
+                "final.prysm.diff",
+                "fixtures-visible",
+                "geth",
+                "hidden",
+                "prysm",
+                "result.json",
+                "spec.md"
+            ]
+        }
+    }
+}

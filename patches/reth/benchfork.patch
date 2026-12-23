@@ -1,0 +1,273 @@
+From 372f55ae96241dae91e5374db04672ed6cc6d3cb Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 15 Nov 2026 18:39:06 +0100
+Subject: [PATCH] BenchFork scaffold: EthereumHardfork::BenchFork
+ (benchForkTime), SpecId::BENCHFORK, local evm2/alloy-hardforks
+
+---
+ Cargo.lock                              | 13 ---------
+ Cargo.toml                              |  9 ++++---
+ crates/chainspec/src/spec.rs            | 35 ++++++++++++++++++++++++-
+ crates/e2e-test-utils/src/chain_spec.rs |  1 +
+ crates/ethereum/evm/src/convert.rs      |  4 ++-
+ testing/ef-tests/src/models.rs          | 10 ++++++-
+ 6 files changed, 53 insertions(+), 19 deletions(-)
+
+diff --git a/Cargo.lock b/Cargo.lock
+index 35fe7c2de..b855e6ba1 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -347,8 +347,6 @@ dependencies = [
+ [[package]]
+ name = "alloy-hardforks"
+ version = "0.4.11"
+-source = "registry+https://github.com/rust-lang/crates.io-index"
+-checksum = "7f03efb8382bf3b19f0bd0b3cdfaa59cb13e57a3a6650f75fae47645873723d5"
+ dependencies = [
+  "alloy-chains",
+  "alloy-eip2124",
+@@ -3693,7 +3691,6 @@ dependencies = [
+ [[package]]
+ name = "evm2"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-consensus",
+  "alloy-eip7928",
+@@ -3734,7 +3731,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-inspectors"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-consensus",
+  "alloy-eip2930",
+@@ -3757,7 +3753,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "evm2",
+  "evm2-jit-backend",
+@@ -3772,7 +3767,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-backend"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "eyre",
+  "ruint",
+@@ -3781,12 +3775,10 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-build"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ 
+ [[package]]
+ name = "evm2-jit-builtins"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-primitives",
+  "evm2",
+@@ -3799,7 +3791,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-codegen"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-primitives",
+  "bitflags 2.13.2",
+@@ -3822,7 +3813,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-context"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-primitives",
+  "evm2",
+@@ -3832,7 +3822,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-llvm"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-primitives",
+  "cc",
+@@ -3845,7 +3834,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-jit-runtime"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "alloy-primitives",
+  "crossbeam-channel",
+@@ -3871,7 +3859,6 @@ dependencies = [
+ [[package]]
+ name = "evm2-macros"
+ version = "0.1.0"
+-source = "git+https://github.com/DaniPopes/evm2?rev=66687c18b34d3bdbb899f5eb7605070615c03475#66687c18b34d3bdbb899f5eb7605070615c03475"
+ dependencies = [
+  "proc-macro2",
+  "quote",
+diff --git a/Cargo.toml b/Cargo.toml
+index e081e178c..646146a5c 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -679,12 +679,15 @@ ipnet = "2.11"
+ 
+ # evm2 is patched through its pre-transfer URL, which redirects to alloy-rs/evm2, because Cargo
+ # rejects a patch from the same source.
++# eip-bench: evm2 and alloy-hardforks are local checkouts next to this tree (../evm2,
++# ../alloy-hardforks), at the pinned revisions plus the BenchFork scaffold patches.
+ [patch."https://github.com/alloy-rs/evm2"]
+-evm2 = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
+-evm2-inspectors = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
+-evm2-jit = { git = "https://github.com/DaniPopes/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
++evm2 = { path = "../evm2/crates/evm2" }
++evm2-inspectors = { path = "../evm2/crates/inspectors" }
++evm2-jit = { path = "../evm2/crates/jit" }
+ 
+ [patch.crates-io]
++alloy-hardforks = { path = "../alloy-hardforks/crates/hardforks" }
+ # reth-core
+ reth-codecs = { git = "https://github.com/paradigmxyz/reth-core", rev = "5dabd396f4b041b0bde4104e449bbaa39ff1d99e" }
+ reth-codecs-derive = { git = "https://github.com/paradigmxyz/reth-core", rev = "5dabd396f4b041b0bde4104e449bbaa39ff1d99e" }
+diff --git a/crates/chainspec/src/spec.rs b/crates/chainspec/src/spec.rs
+index 1064bfb7e..03f190cef 100644
+--- a/crates/chainspec/src/spec.rs
++++ b/crates/chainspec/src/spec.rs
+@@ -284,7 +284,7 @@ pub fn create_chain_config(
+     // Check if DAO fork is supported (it has an activation block)
+     let dao_fork_support = hardforks.fork(EthereumHardfork::Dao) != ForkCondition::Never;
+ 
+-    ChainConfig {
++    let mut config = ChainConfig {
+         chain_id: chain.map(|c| c.id()).unwrap_or(0),
+         homestead_block: block_num(EthereumHardfork::Homestead),
+         dao_fork_block: block_num(EthereumHardfork::Dao),
+@@ -318,7 +318,11 @@ pub fn create_chain_config(
+         deposit_contract_address,
+         blob_schedule,
+         ..Default::default()
++    };
++    if let Some(time) = timestamp(EthereumHardfork::BenchFork) {
++        let _ = config.extra_fields.insert_value("benchForkTime".into(), time);
+     }
++    config
+ }
+ 
+ /// Returns a [`ChainConfig`] for the current Ethereum mainnet chain.
+@@ -885,6 +889,7 @@ impl From<Genesis> for ChainSpec {
+             (EthereumHardfork::Bpo4.boxed(), genesis.config.bpo4_time),
+             (EthereumHardfork::Bpo5.boxed(), genesis.config.bpo5_time),
+             (EthereumHardfork::Amsterdam.boxed(), genesis.config.amsterdam_time),
++            (EthereumHardfork::BenchFork.boxed(), bench_fork_time(&genesis.config)),
+             (EthereumHardfork::Bogota.boxed(), genesis.config.bogota_time),
+         ];
+ 
+@@ -937,6 +942,21 @@ impl From<Genesis> for ChainSpec {
+     }
+ }
+ 
++/// The BenchFork activation time of a genesis chain config: `benchForkTime`, read from the config's
++/// extra fields (alloy-genesis has no field for it). Accepts a JSON number or a decimal / `0x` hex
++/// string.
++pub fn bench_fork_time(config: &alloy_genesis::ChainConfig) -> Option<u64> {
++    let value = config.extra_fields.get("benchForkTime")?;
++    match value {
++        serde_json::Value::Number(n) => n.as_u64(),
++        serde_json::Value::String(s) => match s.strip_prefix("0x") {
++            Some(hex) => u64::from_str_radix(hex, 16).ok(),
++            None => s.parse().ok(),
++        },
++        _ => None,
++    }
++}
++
+ impl<H: BlockHeader> Hardforks for ChainSpec<H> {
+     fn fork<HF: Hardfork>(&self, fork: HF) -> ForkCondition {
+         self.hardforks.fork(fork)
+@@ -1205,6 +1225,19 @@ impl ChainSpecBuilder {
+         self
+     }
+ 
++    /// Enable BenchFork (eip-bench, the fork after Amsterdam) at genesis.
++    pub fn bench_fork_activated(mut self) -> Self {
++        self = self.amsterdam_activated();
++        self.hardforks.insert(EthereumHardfork::BenchFork, ForkCondition::Timestamp(0));
++        self
++    }
++
++    /// Enable BenchFork at the given timestamp.
++    pub fn with_bench_fork_at(mut self, timestamp: u64) -> Self {
++        self.hardforks.insert(EthereumHardfork::BenchFork, ForkCondition::Timestamp(timestamp));
++        self
++    }
++
+     /// Enable Bogota at genesis.
+     pub fn bogota_activated(mut self) -> Self {
+         self = self.amsterdam_activated();
+diff --git a/crates/e2e-test-utils/src/chain_spec.rs b/crates/e2e-test-utils/src/chain_spec.rs
+index ac603d43d..b6b14ac5c 100644
+--- a/crates/e2e-test-utils/src/chain_spec.rs
++++ b/crates/e2e-test-utils/src/chain_spec.rs
+@@ -52,6 +52,7 @@ pub fn test_chain_spec(fork: EthereumHardfork) -> Arc<ChainSpec> {
+         EthereumHardfork::Prague => builder.prague_activated(),
+         EthereumHardfork::Osaka => builder.osaka_activated(),
+         EthereumHardfork::Amsterdam => builder.amsterdam_activated(),
++        EthereumHardfork::BenchFork => builder.bench_fork_activated(),
+         EthereumHardfork::Bogota => builder.bogota_activated(),
+         fork => panic!("{fork} can not be activated at genesis"),
+     };
+diff --git a/crates/ethereum/evm/src/convert.rs b/crates/ethereum/evm/src/convert.rs
+index 79aab540c..61258d931 100644
+--- a/crates/ethereum/evm/src/convert.rs
++++ b/crates/ethereum/evm/src/convert.rs
+@@ -25,7 +25,9 @@ pub fn spec_id_by_timestamp_and_block_number<C>(
+ where
+     C: EthereumHardforks,
+ {
+-    if chain_spec.is_amsterdam_active_at_timestamp(timestamp) {
++    if chain_spec.is_bench_fork_active_at_timestamp(timestamp) {
++        SpecId::BENCHFORK
++    } else if chain_spec.is_amsterdam_active_at_timestamp(timestamp) {
+         SpecId::AMSTERDAM
+     } else if chain_spec.is_osaka_active_at_timestamp(timestamp) {
+         SpecId::OSAKA
+diff --git a/testing/ef-tests/src/models.rs b/testing/ef-tests/src/models.rs
+index c576462a3..c2aa88ac8 100644
+--- a/testing/ef-tests/src/models.rs
++++ b/testing/ef-tests/src/models.rs
+@@ -324,6 +324,10 @@ pub enum ForkSpec {
+     Osaka,
+     /// Amsterdam
+     Amsterdam,
++    /// Amsterdam to BenchFork at time 15k (eip-bench)
++    AmsterdamToBenchForkAtTime15k,
++    /// BenchFork (eip-bench): the fork after Amsterdam
++    BenchFork,
+ }
+ 
+ impl ForkSpec {
+@@ -393,11 +397,15 @@ impl ForkSpec {
+             Self::Prague => spec_builder.prague_activated(),
+             Self::Osaka => spec_builder.osaka_activated(),
+             Self::Amsterdam => spec_builder.amsterdam_activated(),
++            Self::AmsterdamToBenchForkAtTime15k => spec_builder
++                .amsterdam_activated()
++                .with_fork(EthereumHardfork::BenchFork, ForkCondition::Timestamp(15_000)),
++            Self::BenchFork => spec_builder.bench_fork_activated(),
+         }
+         .build();
+ 
+         // Amsterdam follows BPO1 and BPO2, so its fixtures use BPO2's blob parameters.
+-        if self == Self::Amsterdam {
++        if matches!(self, Self::Amsterdam | Self::AmsterdamToBenchForkAtTime15k | Self::BenchFork) {
+             spec.blob_params = spec.blob_params.with_scheduled([(0, BlobParams::bpo2())]);
+         }
+         spec
+-- 
+2.56.0
+

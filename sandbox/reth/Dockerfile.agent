@@ -1,0 +1,87 @@
+# syntax=docker/dockerfile:1
+# Agent sandbox for Reth tasks: eipbench/agent-reth:<tag> = the harness's agent image (AGENT_BASE, agent_sandbox.IMAGE:
+# Claude Code / Codex, tmux, Go with the geth / Prysm caches, prysm-gen) + Rust 1.96 (as in the scoring image), an offline
+# cargo registry of the five base trees, and a dev-profile target dir warmed on them. It is also the agent image of
+# Reth + Prysm (clients.Selection.agent_image), whose agents regenerate Prysm's code with prysm-gen: an older
+# eipbench/agent:latest base has no prysm-gen. Build with sandbox/reth/build.sh agent (independent of the scoring image:
+# build it on the host the agents run on). On top of Lighthouse's agent image instead (build.sh agent with
+# PAIR=lighthouse: AGENT_BASE = that image) it is the first stage of the Reth + Lighthouse image
+# (clients.PAIR_AGENT_IMAGES): Reth's dev-profile warm build goes next to Lighthouse's release-profile one in
+# /opt/cargo-target, and Dockerfile.agent-pair adds the cargo that builds each checkout with its own client's toolchain.
+#
+# The agent's checkouts live at the run dir path (runs/<run>/{reth,evm2,alloy-hardforks,alloy,reth-core}, with the
+# harness's cargo config at runs/<run>/.cargo/config.toml: eip_bench.clients.reth.CARGO_CONFIG, build context
+# "cargo-config"), not at /tmp/warm: cargo's fingerprints of path packages are relative to the workspace root, so the
+# warm target dir still hits there for the workspace's own crates and the registry crates (the path checkouts beside
+# it, and what depends on them, rebuild once). A base export regenerated after this image was built has newer mtimes
+# on its scaffold-patched files (more rebuilds, same results): rebuild the image then.
+ARG AGENT_BASE=eipbench/agent:v2
+FROM rust:1.96-bookworm AS rust
+# the rust image's minimal profile has no rustfmt: agents' `cargo fmt` failed ("rustfmt is not installed"; 2026-12-01)
+RUN rustup component add rustfmt
+
+FROM ${AGENT_BASE}
+USER root
+RUN apt-get update -qq \
+ && apt-get install -y --no-install-recommends clang libclang-dev cmake m4 pkg-config \
+ && rm -rf /var/lib/apt/lists/*
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo/bin /usr/local/cargo/bin
+RUN mkdir -p /opt/cargo-home /opt/cargo-target && chown agent /opt/cargo-home /opt/cargo-target
+
+ENV RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/opt/cargo-home \
+    CARGO_TARGET_DIR=/opt/cargo-target \
+    CARGO_INCREMENTAL=0 \
+    CARGO_BUILD_JOBS=4 \
+    CARGO_TERM_COLOR=never \
+    CARGO_NET_GIT_FETCH_WITH_CLI=true \
+    VERGEN_GIT_SHA=c09a02d4e03657d443d63ccdf2a50b2307fa5791 VERGEN_GIT_DESCRIBE=v2.11.0-eipbench VERGEN_GIT_DIRTY=false \
+    PATH=/usr/local/cargo/bin:$PATH
+USER agent
+
+# The only networked step: the registry of everything the five workspaces lock. reth's own lock as it stands first
+# (crates.io alloy, reth-core from git), then every workspace under the harness's cargo config (path alloy / reth-core,
+# and the evm2 revision reth-core's manifest names, which cargo fetches to resolve it to the patched ../evm2).
+# CARGO_NET_OFFLINE=false: an AGENT_BASE whose cargo is offline already (Lighthouse's image) would refuse the fetch.
+RUN --mount=type=bind,from=reth,target=/ro/reth --mount=type=bind,from=evm2,target=/ro/evm2 \
+    --mount=type=bind,from=alloy-hardforks,target=/ro/alloy-hardforks --mount=type=bind,from=alloy,target=/ro/alloy \
+    --mount=type=bind,from=reth-core,target=/ro/reth-core --mount=type=bind,from=cargo-config,target=/ro/cargo-config \
+    set -e; export CARGO_NET_OFFLINE=false; \
+    mkdir -p /tmp/f; for c in reth evm2 alloy-hardforks alloy reth-core; do cp -a /ro/$c /tmp/f/$c; done; \
+    cd /tmp/f/reth && grep -E '^(name|version|source) = ' Cargo.lock > /tmp/lock.base && cargo fetch \
+      && grep -E '^(name|version|source) = ' Cargo.lock > /tmp/lock.now \
+      && { cmp -s /tmp/lock.base /tmp/lock.now || { echo "reth Cargo.lock: locked packages changed"; \
+           diff /tmp/lock.base /tmp/lock.now | head -40; exit 1; }; }; rm -f /tmp/lock.base /tmp/lock.now; \
+    mkdir -p /tmp/f/.cargo && cp /ro/cargo-config/config.toml /tmp/f/.cargo/config.toml; \
+    cd /tmp/f/reth && cargo fetch; cd /tmp/f/evm2 && cargo fetch; \
+    cd /tmp/f/alloy-hardforks && cargo generate-lockfile && cargo fetch; \
+    cd /tmp/f/alloy && cargo fetch; cd /tmp/f/reth-core && cargo fetch; rm -rf /tmp/f
+# offline from here on; `cargo reth-build`: what the prompt tells the agent to build (node + fixture runner, jit off)
+RUN printf '%s\n' '[net]' 'offline = true' '[alias]' \
+      'reth-build = "build -p reth -p eest-runner --no-default-features --features reth/jemalloc,reth/asm-keccak,reth/min-trace-logs"' \
+      > /opt/cargo-home/config.toml
+ENV CARGO_NET_OFFLINE=true
+
+ARG RETH_CORE="reth-chainspec reth-ethereum-forks reth-evm-ethereum reth-ethereum-consensus reth-payload-primitives reth-transaction-pool reth-rpc-engine-api reth-ethereum-payload-builder"
+RUN --mount=type=bind,from=reth,target=/ro/reth --mount=type=bind,from=evm2,target=/ro/evm2 \
+    --mount=type=bind,from=alloy-hardforks,target=/ro/alloy-hardforks --mount=type=bind,from=alloy,target=/ro/alloy \
+    --mount=type=bind,from=reth-core,target=/ro/reth-core --mount=type=bind,from=cargo-config,target=/ro/cargo-config \
+    set -e; mkdir -p /tmp/warm/.cargo; for c in reth evm2 alloy-hardforks alloy reth-core; do cp -a /ro/$c /tmp/warm/$c; done; \
+    cp /ro/cargo-config/config.toml /tmp/warm/.cargo/config.toml; \
+    cd /tmp/warm/reth; CARGO_BUILD_JOBS=8 cargo reth-build; \
+    CARGO_BUILD_JOBS=8 cargo test --no-run --tests $(printf -- '-p %s ' $RETH_CORE); \
+    cd /tmp/warm/evm2; CARGO_BUILD_JOBS=8 cargo test --no-run -p evm2 --lib; \
+    rm -rf /tmp/warm; du -sh /opt/cargo-target /opt/cargo-home
+# Offline additions (2026-12-09), appended so a rebuild reuses every layer above: clippy for every toolchain the image
+# has (Lighthouse's too, on Lighthouse's agent image), and the OpenSSL headers for crates that build openssl-sys. Agents
+# found neither offline ("clippy is not installed for this toolchain", "could not find directory of OpenSSL
+# installation"). Network at image build time only; the agent's container stays offline. Root: /usr/local/rustup is
+# root's; rustup runs with the CARGO_HOME it was installed in.
+USER root
+RUN apt-get update -qq && apt-get install -y --no-install-recommends libssl-dev && rm -rf /var/lib/apt/lists/* \
+ && for t in $(rustup toolchain list | cut -d' ' -f1); do \
+      CARGO_HOME=/usr/local/cargo rustup component add --toolchain "$t" clippy rustfmt || exit 1; done
+USER agent
+RUN for t in $(rustup toolchain list | cut -d' ' -f1); do rustup run "$t" cargo clippy --version || exit 1; done
+WORKDIR /home/agent

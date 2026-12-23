@@ -1,0 +1,204 @@
+--- a/testing/ef-tests/src/cases/blockchain_test.rs
++++ b/testing/ef-tests/src/cases/blockchain_test.rs
+@@ -5,7 +5,7 @@
+     models::{BlockchainTest, ForkSpec},
+     Case, Error, Suite,
+ };
+-use alloy_eip7928::bal::Bal;
++use alloy_eip7928::{bal::Bal, BlockAccessListGasError};
+ use alloy_eips::{
+     eip7002::WITHDRAWAL_REQUEST_PREDEPLOY_ADDRESS, eip7251::CONSOLIDATION_REQUEST_PREDEPLOY_ADDRESS,
+ };
+@@ -40,8 +40,53 @@
+     fs,
+     panic::{catch_unwind, AssertUnwindSafe},
+     path::{Path, PathBuf},
+-    sync::{Arc, LazyLock},
++    sync::{Arc, LazyLock, OnceLock},
+ };
++
++/// eip-bench: an EIP-7928 block access list item limit a task's spec sets in place of the default
++/// (`bal_items <= gas_limit_multiplier * gas_limit / item_cost` from BenchFork on, where EIP-7928's
++/// own limit is `gas_limit / 2000`), declared for the process by `eest-runner --bal-item-limit`.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct BalItemLimit {
++    /// Multiplier of the block gas limit.
++    pub gas_limit_multiplier: u64,
++    /// Gas per item (non-zero).
++    pub item_cost: u64,
++}
++
++impl BalItemLimit {
++    /// The largest item count a block with `gas_limit` may have.
++    pub fn max_items(&self, gas_limit: u64) -> u64 {
++        let max = u128::from(self.gas_limit_multiplier) * u128::from(gas_limit) /
++            u128::from(self.item_cost.max(1));
++        u64::try_from(max).unwrap_or(u64::MAX)
++    }
++}
++
++static DECLARED_BAL_ITEM_LIMIT: OnceLock<BalItemLimit> = OnceLock::new();
++
++/// eip-bench: declares the task's item limit for this process (the first declaration stands).
++pub fn declare_bal_item_limit(limit: BalItemLimit) {
++    let _ = DECLARED_BAL_ITEM_LIMIT.set(limit);
++}
++
++/// eip-bench: the item limit the strict checks hold a block's access list to when Reth's engine tree
++/// gives no verdict on it: the task's declared limit for a block from BenchFork on, otherwise
++/// EIP-7928's default through alloy-eip7928's `validate_gas_limit`, exactly as before.
++fn over_bal_item_limit(
++    chain_spec: &ChainSpec,
++    timestamp: u64,
++    gas_limit: u64,
++    bal: &Bal,
++) -> Option<BlockAccessListGasError> {
++    match DECLARED_BAL_ITEM_LIMIT.get() {
++        Some(limit) if chain_spec.is_bench_fork_active_at_timestamp(timestamp) => {
++            let (items, max_items) = (bal.total_bal_items(), limit.max_items(gas_limit));
++            (items > max_items).then_some(BlockAccessListGasError { items, max_items, gas_limit })
++        }
++        _ => bal.validate_gas_limit(gas_limit).err(),
++    }
++}
+ 
+ /// A handler for the blockchain test suite.
+ #[derive(Debug)]
+@@ -531,16 +576,23 @@
+             let mut executor = executor_provider.batch_executor(state_db);
+             let result = executor
+                 .execute_one(&block)
+-                .map_err(|err| Error::block_failed(block_index, err))?;
+-            let block_access_list_hash = executor
+-                .take_bal()
+-                .map(|bal| {
+-                    let bal = Bal::from(bal);
+-                    bal.validate_gas_limit(block.gas_limit)
+-                        .map(|()| bal.compute_hash_with_buf(&mut bal_buf))
+-                })
+-                .transpose()
+                 .map_err(|err| Error::block_failed(block_index, err))?;
++            // eip-bench: EIP-7928's item bound (`bal_items <= gas_limit / ITEM_COST`) is a rule of
++            // the client's block validation, and a task's EIP may change it (leave a system account
++            // or pre-execution entries out of the count, scale the bound), while alloy-eip7928's
++            // `validate_gas_limit`, which this runner calls, is no code the candidate can change. A
++            // block over the bound is noted here, not rejected: Reth's engine tree, the candidate's
++            // own block validation, decides it, as geth's InsertChain and Nethermind's
++            // BlockValidator do on those clients. Without an engine verdict (`blocktest-no-engine`,
++            // an engine check that is unavailable or stopped) the bound rejects it: the item limit
++            // the task's spec declares (`--bal-item-limit`, from BenchFork on), else EIP-7928's.
++            let mut over_bal_bound = None;
++            let block_access_list_hash = executor.take_bal().map(|bal| {
++                let bal = Bal::from(bal);
++                over_bal_bound =
++                    over_bal_item_limit(&chain_spec, block.timestamp, block.gas_limit, &bal);
++                bal.compute_hash_with_buf(&mut bal_buf)
++            });
+             let output = BlockExecutionOutput { state: executor.into_state(), result };
+             validate_block_post_execution(&block, &chain_spec, &output, None, block_access_list_hash)
+                 .map_err(|err| Error::block_failed(block_index, err))?;
+@@ -562,18 +614,24 @@
+                     Error::Assertion("state root mismatch".to_string()),
+                 ));
+             }
+-            Ok((block, output, hashed_state, trie_updates))
++            Ok((block, output, hashed_state, trie_updates, over_bal_bound))
+         })();
+ 
+         // eip-bench: a block the strict checks accept is accepted only if Reth's engine tree accepts
+-        // it too (run_strict_engine); without an engine verdict, the strict checks' verdict stands.
++        // it too (run_strict_engine); without an engine verdict, the strict checks' verdict stands,
++        // with the block access list item limit above (the task's declared one, else EIP-7928's;
++        // with a verdict, the engine's own validation, the candidate's, decides it).
+         let checked = match checked {
+-            Ok(accepted) => match engine.import(block_index, accepted.0.clone_sealed_block()) {
++            Ok(mut accepted) => match engine.import(block_index, accepted.0.clone_sealed_block()) {
+                 Some(Err(error)) => Err(Error::block_failed(
+                     block_index,
+                     Error::Assertion(format!("rejected by the engine tree: {error}")),
+                 )),
+-                Some(Ok(())) | None => Ok(accepted),
++                Some(Ok(())) => Ok(accepted),
++                None => match accepted.4.take() {
++                    Some(over) => Err(Error::block_failed(block_index, over)),
++                    None => Ok(accepted),
++                },
+             },
+             Err(err) => Err(err),
+         };
+@@ -587,7 +645,7 @@
+                     test_block.expect_exception.as_deref().unwrap_or_default()
+                 )))
+             }
+-            (Ok((block, output, hashed_state, trie_updates)), false) => {
++            (Ok((block, output, hashed_state, trie_updates, _)), false) => {
+                 provider.insert_block(&block).map_err(|err| Error::block_failed(block_index, err))?;
+                 provider
+                     .static_file_provider()
+--- a/testing/eest-runner/src/main.rs
++++ b/testing/eest-runner/src/main.rs
+@@ -11,9 +11,14 @@
+ //! Both print one JSON array on stdout, the shape `geth evm statetest|blocktest` prints:
+ //! `[{"name": ..., "pass": bool, "fork": ..., "error": ...}]`, plus `"engine"`: why the engine tree
+ //! gave no verdict on some block of the test, if it did not. A test that panics fails alone.
++//!
++//! eip-bench: `--bal-item-limit <multiplier>/<item_cost>` (before the files) declares the EIP-7928
++//! block access list item limit of the task's spec, `bal_items <= multiplier * gas_limit /
++//! item_cost` from BenchFork on (task.yaml `bal_item_limit`). The block checks hold a block to it
++//! where Reth's engine tree gives no verdict; without it they keep EIP-7928's `gas_limit / 2000`.
+ 
+ use ef_tests::{
+-    cases::blockchain_test::{run_strict, run_strict_engine},
++    cases::blockchain_test::{declare_bal_item_limit, run_strict, run_strict_engine, BalItemLimit},
+     models::BlockchainTest,
+ };
+ use serde_json::{json, Map, Value};
+@@ -98,12 +103,46 @@
+     Ok(())
+ }
+ 
++/// eip-bench: `<multiplier>/<item_cost>`, both positive integers.
++fn parse_bal_item_limit(value: &str) -> Result<BalItemLimit, String> {
++    let bad = || format!("--bal-item-limit {value:?}: expected <multiplier>/<item_cost>, both > 0");
++    let (multiplier, item_cost) = value.split_once('/').ok_or_else(bad)?;
++    let gas_limit_multiplier: u64 = multiplier.trim().parse().map_err(|_| bad())?;
++    let item_cost: u64 = item_cost.trim().parse().map_err(|_| bad())?;
++    if gas_limit_multiplier == 0 || item_cost == 0 {
++        return Err(bad());
++    }
++    Ok(BalItemLimit { gas_limit_multiplier, item_cost })
++}
++
+ fn main() -> ExitCode {
+     let args: Vec<String> = std::env::args().skip(1).collect();
+-    let Some((cmd, files)) = args.split_first() else {
+-        eprintln!("usage: eest-runner statetest|blocktest|blocktest-no-engine <file>...");
++    let Some((cmd, rest)) = args.split_first() else {
++        eprintln!(
++            "usage: eest-runner statetest|blocktest|blocktest-no-engine \
++             [--bal-item-limit <multiplier>/<item_cost>] <file>..."
++        );
+         return ExitCode::from(2);
+     };
++    let mut files = Vec::new();
++    let mut opts = rest.iter();
++    while let Some(arg) = opts.next() {
++        let limit = if arg == "--bal-item-limit" {
++            opts.next().map(String::as_str).unwrap_or("")
++        } else if let Some(value) = arg.strip_prefix("--bal-item-limit=") {
++            value
++        } else {
++            files.push(arg);
++            continue;
++        };
++        match parse_bal_item_limit(limit) {
++            Ok(limit) => declare_bal_item_limit(limit),
++            Err(e) => {
++                eprintln!("{e}");
++                return ExitCode::from(2);
++            }
++        }
++    }
+     let run: fn(&Path, &mut Vec<Value>) -> Result<(), String> = match cmd.as_str() {
+         "statetest" => statetest,
+         "blocktest" => blocktest,

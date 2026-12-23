@@ -1,0 +1,708 @@
+Whole-chain BenchFork spec-test runners (eip-bench): sanity blocks/slots, finality, fork upgrade, transition and
+fork_choice decode states and signed blocks through encoding/ssz/detect (a state by its fork version, a block by its slot
+and the fork schedule) and compare post states by their SSZ encoding, so they name no fork-specific Go type. fork_choice
+decodes an execution payload envelope with the message type of p2p.GossipTopicMappings for the store's epoch and wraps
+it with blocks.NewSignedExecutionPayloadEnvelope (the envelope counterpart of NewSignedBeaconBlock, the one non-runner
+file: Gloas envelopes only, a fork with its own envelope type adds its case), and schedules BenchFork at the vector's
+meta.yaml `fork_epoch` (pyspec with_benchfork_at_epoch; this folds the former spectest-forkchoice-epoch.patch); its mock
+execution engine embeds execution.EngineCaller, so methods a candidate adds to that interface keep it compiling. Apply
+after patches/prysm/benchfork.patch and spectest-runners.patch.
+
+diff --git a/consensus-types/blocks/BUILD.bazel b/consensus-types/blocks/BUILD.bazel
+index 7d6e599..3e02be1 100644
+--- a/consensus-types/blocks/BUILD.bazel
++++ b/consensus-types/blocks/BUILD.bazel
+@@ -5,6 +5,7 @@ go_library(
+     srcs = [
+         "execution.go",
+         "execution_payload_envelope.go",
++        "execution_payload_envelope_versions.go",
+         "factory.go",
+         "get_payload.go",
+         "getters.go",
+diff --git a/consensus-types/blocks/execution_payload_envelope_versions.go b/consensus-types/blocks/execution_payload_envelope_versions.go
+new file mode 100644
+index 0000000..2c27306
+--- /dev/null
++++ b/consensus-types/blocks/execution_payload_envelope_versions.go
+@@ -0,0 +1,24 @@
++package blocks
++
++import (
++	consensus_types "github.com/OffchainLabs/prysm/v7/consensus-types"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
++	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/pkg/errors"
++	"google.golang.org/protobuf/proto"
++)
++
++// NewSignedExecutionPayloadEnvelope wraps a signed execution payload envelope proto of any fork in its read-only
++// interface (the envelope counterpart of NewSignedBeaconBlock). The whole-chain fork_choice spec-test runner decodes
++// an envelope with the message type p2p.GossipTopicMappings gives for its epoch and wraps it here, so a fork with an
++// envelope type of its own adds its case to both.
++func NewSignedExecutionPayloadEnvelope(m proto.Message) (interfaces.ROSignedExecutionPayloadEnvelope, error) {
++	switch e := m.(type) {
++	case *ethpb.SignedExecutionPayloadEnvelope:
++		return WrappedROSignedExecutionPayloadEnvelope(e)
++	case nil:
++		return nil, consensus_types.ErrNilObjectWrapped
++	default:
++		return nil, errors.Errorf("unsupported signed execution payload envelope type %T", m)
++	}
++}
+diff --git a/testing/spectest/shared/benchfork/fork/transition.go b/testing/spectest/shared/benchfork/fork/transition.go
+index 2836cba..59e48f7 100644
+--- a/testing/spectest/shared/benchfork/fork/transition.go
++++ b/testing/spectest/shared/benchfork/fork/transition.go
+@@ -8,12 +8,9 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
+-	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+ 	"github.com/OffchainLabs/prysm/v7/build/bazel"
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+-	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	types "github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
+-	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+@@ -41,8 +38,9 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 			config := &Config{}
+ 			require.NoError(t, utils.UnmarshalYaml(file, config), "Failed to Unmarshal")
+ 
+-			preforkBlocks := make([]*ethpb.SignedBeaconBlockGloas, 0)
+-			postforkBlocks := make([]*ethpb.SignedBeaconBlockGloas, 0)
++			// raw SSZ: decoded (by slot and the fork schedule) once the schedule below is set
++			preforkBlocks := make([][]byte, 0)
++			postforkBlocks := make([][]byte, 0)
+ 			// Fork happens without any pre-fork blocks.
+ 			if config.ForkBlock == nil {
+ 				for i := 0; i < config.BlocksCount; i++ {
+@@ -51,9 +49,7 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 					require.NoError(t, err)
+ 					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 					require.NoError(t, err, "Failed to decompress")
+-					block := &ethpb.SignedBeaconBlockGloas{}
+-					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
+-					postforkBlocks = append(postforkBlocks, block)
++					postforkBlocks = append(postforkBlocks, blockSSZ)
+ 				}
+ 				// Fork happens with pre-fork blocks.
+ 			} else {
+@@ -63,9 +59,7 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 					require.NoError(t, err)
+ 					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 					require.NoError(t, err, "Failed to decompress")
+-					block := &ethpb.SignedBeaconBlockGloas{}
+-					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
+-					preforkBlocks = append(preforkBlocks, block)
++					preforkBlocks = append(preforkBlocks, blockSSZ)
+ 				}
+ 				for i := *config.ForkBlock + 1; i < config.BlocksCount; i++ {
+ 					fileName := fmt.Sprint("blocks_", i, ".ssz_snappy")
+@@ -73,20 +67,13 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 					require.NoError(t, err)
+ 					blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 					require.NoError(t, err, "Failed to decompress")
+-					block := &ethpb.SignedBeaconBlockGloas{}
+-					require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
+-					postforkBlocks = append(postforkBlocks, block)
++					postforkBlocks = append(postforkBlocks, blockSSZ)
+ 				}
+ 			}
+ 
+ 			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
+ 			require.NoError(t, err)
+-			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			beaconStateBase := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, beaconStateBase.UnmarshalSSZ(preBeaconStateSSZ), "Failed to unmarshal")
+-			beaconState, err := state_native.New(beaconStateBase)
+-			require.NoError(t, err)
++			beaconState := utils.DecodeSnappyState(t, preBeaconStateFile)
+ 
+ 			bc := params.BeaconConfig().Copy()
+ 			bc.BlobSchedule = []params.BlobScheduleEntry{{MaxBlobsPerBlock: 9}}
+@@ -96,27 +83,24 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 			params.OverrideBeaconConfig(bc)
+ 
+ 			ctx := context.Background()
+-			var ok bool
+ 			for _, b := range preforkBlocks {
+-				wsb, err := blocks.NewSignedBeaconBlock(b)
+-				require.NoError(t, err)
++				wsb, err := utils.DecodeSignedBlock(b)
++				require.NoError(t, err, "Failed to decode the block")
+ 				st, err := transition.ExecuteStateTransition(ctx, beaconState, wsb)
+ 				require.NoError(t, err)
+-				beaconState, ok = st.(*state_native.BeaconState)
+-				require.Equal(t, true, ok)
++				beaconState = st
+ 			}
+ 
+ 			var transitionErr error
+ 			for _, b := range postforkBlocks {
+-				wsb, err := blocks.NewSignedBeaconBlock(b)
+-				require.NoError(t, err)
++				wsb, err := utils.DecodeSignedBlock(b)
++				require.NoError(t, err, "Failed to decode the block")
+ 				st, err := transition.ExecuteStateTransition(ctx, beaconState, wsb)
+ 				if err != nil {
+ 					transitionErr = err
+ 					break
+ 				}
+-				beaconState, ok = st.(*state_native.BeaconState)
+-				require.Equal(t, true, ok)
++				beaconState = st
+ 			}
+ 
+ 			// A missing post state means the transition must be rejected.
+@@ -131,14 +115,7 @@ func RunForkTransitionTest(t *testing.T, config string) {
+ 
+ 			postBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "post.ssz_snappy")
+ 			require.NoError(t, err)
+-			postBeaconStateSSZ, err := snappy.Decode(nil /* dst */, postBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			postBeaconState := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
+-
+-			container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](beaconState.ToContainer())
+-			require.NoError(t, err)
+-			require.DeepEqual(t, postBeaconState, container, "Did not get expected post state")
++			utils.RequireStateSSZ(t, beaconState, postBeaconStateFile, "Did not get expected post state")
+ 		})
+ 	}
+ }
+diff --git a/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+index 0e4902c..9b53d04 100644
+--- a/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
++++ b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+@@ -6,12 +6,9 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/benchfork"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+-	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+-	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+-	"github.com/golang/snappy"
+ )
+ 
+ // RunUpgradeToBenchFork is a helper function that runs BenchFork's fork spec tests.
+@@ -27,29 +24,13 @@ func RunUpgradeToBenchFork(t *testing.T, config string) {
+ 
+ 			preStateFile, err := util.BazelFileBytes(path.Join(folderPath, "pre.ssz_snappy"))
+ 			require.NoError(t, err)
+-			preStateSSZ, err := snappy.Decode(nil /* dst */, preStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			preStateBase := &ethpb.BeaconStateGloas{}
+-			if err := preStateBase.UnmarshalSSZ(preStateSSZ); err != nil {
+-				t.Fatalf("Failed to unmarshal: %v", err)
+-			}
+-			preState, err := state_native.New(preStateBase)
+-			require.NoError(t, err)
++			preState := utils.DecodeSnappyState(t, preStateFile)
+ 			postState, err := benchfork.UpgradeToBenchFork(preState)
+ 			require.NoError(t, err)
+-			postStateFromFunction, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](postState.ToContainerUnsafe())
+-			require.NoError(t, err)
+ 
+ 			postStateFile, err := util.BazelFileBytes(path.Join(folderPath, "post.ssz_snappy"))
+ 			require.NoError(t, err)
+-			postStateSSZ, err := snappy.Decode(nil /* dst */, postStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			postStateFromFile := &ethpb.BeaconStateGloas{}
+-			if err := postStateFromFile.UnmarshalSSZ(postStateSSZ); err != nil {
+-				t.Fatalf("Failed to unmarshal: %v", err)
+-			}
+-
+-			require.DeepSSZEqual(t, postStateFromFile, postStateFromFunction, "Post state does not match expected")
++			utils.RequireStateSSZ(t, postState, postStateFile, "Post state does not match expected")
+ 		})
+ 	}
+ }
+diff --git a/testing/spectest/shared/common/forkchoice/builder.go b/testing/spectest/shared/common/forkchoice/builder.go
+index bbce8d7..97097df 100644
+--- a/testing/spectest/shared/common/forkchoice/builder.go
++++ b/testing/spectest/shared/common/forkchoice/builder.go
+@@ -18,7 +18,6 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/verification"
+ 	"github.com/OffchainLabs/prysm/v7/config/features"
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+-	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
+ 	"github.com/OffchainLabs/prysm/v7/encoding/bytesutil"
+@@ -167,12 +166,10 @@ func (bb *Builder) recordIfEarly(b interfaces.ReadOnlySignedBeaconBlock, root [3
+ 
+ // ExecutionPayloadEnvelope receives an envelope and notifies the chain service.
+ // If expectValid is false the receive call must error; otherwise it must succeed.
+-func (bb *Builder) ExecutionPayloadEnvelope(t testing.TB, signed *ethpb.SignedExecutionPayloadEnvelope, expectValid bool) {
+-	ro, err := blocks.WrappedROSignedExecutionPayloadEnvelope(signed)
+-	require.NoError(t, err)
++func (bb *Builder) ExecutionPayloadEnvelope(t testing.TB, ro interfaces.ROSignedExecutionPayloadEnvelope, expectValid bool) {
+ 	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+ 	defer cancel()
+-	err = bb.service.ReceiveExecutionPayloadEnvelope(ctx, ro)
++	err := bb.service.ReceiveExecutionPayloadEnvelope(ctx, ro)
+ 	if expectValid {
+ 		require.NoError(t, err)
+ 	} else {
+diff --git a/testing/spectest/shared/common/forkchoice/runner.go b/testing/spectest/shared/common/forkchoice/runner.go
+index 0c10286..8df8345 100644
+--- a/testing/spectest/shared/common/forkchoice/runner.go
++++ b/testing/spectest/shared/common/forkchoice/runner.go
+@@ -2,6 +2,7 @@ package forkchoice
+ 
+ import (
+ 	"context"
++	"encoding/binary"
+ 	"errors"
+ 	"fmt"
+ 	"os"
+@@ -19,11 +20,13 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/runtime/version"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
++	"github.com/OffchainLabs/prysm/v7/time/slots"
+ 	"github.com/ethereum/go-ethereum/common/hexutil"
+ 	"github.com/golang/snappy"
+ )
+@@ -104,6 +107,9 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 			t.Run(folder.Name(), func(t *testing.T) {
+ 				helpers.ClearCache()
+ 				transition.ClearNextSlotCache()
++				if dir == "benchfork" {
++					useVectorForkEpoch(t, testsFolderPath, folder.Name())
++				}
+ 				preStepsFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "steps.yaml")
+ 				require.NoError(t, err)
+ 				var steps []Step
+@@ -119,7 +125,13 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 				blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 				require.NoError(t, err)
+ 
+-				beaconState, beaconBlock := unmarshalAnchor(t, fork, preBeaconStateSSZ, blockSSZ)
++				var beaconState state.BeaconState
++				var beaconBlock interfaces.ReadOnlySignedBeaconBlock
++				if dir == "benchfork" {
++					beaconState, beaconBlock = decodeAnchor(t, preBeaconStateSSZ, blockSSZ)
++				} else {
++					beaconState, beaconBlock = unmarshalAnchor(t, fork, preBeaconStateSSZ, blockSSZ)
++				}
+ 
+ 				var builder *Builder
+ 				if fcr {
+@@ -149,7 +161,13 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 						require.NoError(t, err)
+ 						blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 						require.NoError(t, err)
+-						beaconBlock = unmarshalSignedBlock(t, fork, blockSSZ)
++						if dir == "benchfork" {
++							blk, err := utils.DecodeSignedBlock(blockSSZ)
++							require.NoError(t, err, "Failed to decode block")
++							beaconBlock = blk
++						} else {
++							beaconBlock = unmarshalSignedBlock(t, fork, blockSSZ)
++						}
+ 					}
+ 					runBlobStep(t, step, beaconBlock, fork, folder, testsFolderPath, builder)
+ 					if len(step.DataColumns) > 0 {
+@@ -167,7 +185,7 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 					if step.PayloadStatus != nil {
+ 						require.NoError(t, builder.SetPayloadStatus(step.PayloadStatus))
+ 					}
+-					runExecutionPayloadStep(t, step, folder, testsFolderPath, builder)
++					runExecutionPayloadStep(t, step, folder, testsFolderPath, builder, dir)
+ 					runPayloadAttestationStep(t, step, folder, testsFolderPath, builder)
+ 					runPowBlockStep(t, step, folder, testsFolderPath, builder)
+ 					builder.Check(t, step.Check)
+@@ -177,6 +195,29 @@ func runTestDir(t *testing.T, config string, fork int, dir string, basePath stri
+ 	}
+ }
+ 
++// useVectorForkEpoch schedules BenchFork at the vector's meta.yaml `fork_epoch` (written by the pyspec helper
++// with_benchfork_at_epoch: the chain starts in Gloas and upgrades at that epoch). Without it BenchFork stays at epoch 0.
++func useVectorForkEpoch(t *testing.T, testsFolderPath, name string) {
++	metaFile, err := util.BazelFileBytes(testsFolderPath, name, "meta.yaml")
++	if err != nil {
++		return
++	}
++	meta := struct {
++		ForkEpoch *uint64 `json:"fork_epoch"`
++	}{}
++	require.NoError(t, utils.UnmarshalYaml(metaFile, &meta))
++	if meta.ForkEpoch == nil {
++		return
++	}
++	// Restore the runner's config object itself (SetupTestConfigCleanup would restore the registered "minimal"
++	// config, dropping SetGenesisFork's epochs for the next vectors).
++	prev := params.BeaconConfig().Copy()
++	t.Cleanup(func() { params.OverrideBeaconConfig(prev) })
++	cfg := prev.Copy()
++	cfg.BenchForkEpoch = primitives.Epoch(*meta.ForkEpoch)
++	params.OverrideBeaconConfig(cfg)
++}
++
+ func runAttesterSlashingStep(t *testing.T, step Step, fork int, folder os.DirEntry, testsFolderPath string, builder *Builder) {
+ 	if step.AttesterSlashing == nil {
+ 		return
+@@ -211,7 +252,7 @@ func runAttestationStep(t *testing.T, step Step, fork int, folder os.DirEntry, t
+ 	builder.Attestation(t, att)
+ }
+ 
+-func runExecutionPayloadStep(t *testing.T, step Step, folder os.DirEntry, testsFolderPath string, builder *Builder) {
++func runExecutionPayloadStep(t *testing.T, step Step, folder os.DirEntry, testsFolderPath string, builder *Builder, dir string) {
+ 	if step.ExecutionPayload == nil {
+ 		return
+ 	}
+@@ -219,10 +260,32 @@ func runExecutionPayloadStep(t *testing.T, step Step, folder os.DirEntry, testsF
+ 	require.NoError(t, err)
+ 	envSSZ, err := snappy.Decode(nil /* dst */, envFile)
+ 	require.NoError(t, err)
++	expectValid := step.Valid == nil || *step.Valid
++	if dir == "benchfork" {
++		// Whole-chain vectors: the envelope type of the store's current epoch (the gossip decoding of the client),
++		// wrapped by the fork-aware constructor. A vector whose envelope does not decode fails, valid or not.
++		builder.ExecutionPayloadEnvelope(t, utils.DecodeSignedEnvelope(t, envSSZ, slots.ToEpoch(builder.service.CurrentSlot())), expectValid)
++		return
++	}
+ 	signed := &ethpb.SignedExecutionPayloadEnvelope{}
+ 	require.NoError(t, signed.UnmarshalSSZ(envSSZ), "Failed to unmarshal signed envelope")
+-	expectValid := step.Valid == nil || *step.Valid
+-	builder.ExecutionPayloadEnvelope(t, signed, expectValid)
++	ro, err := blocks.WrappedROSignedExecutionPayloadEnvelope(signed)
++	require.NoError(t, err)
++	builder.ExecutionPayloadEnvelope(t, ro, expectValid)
++}
++
++// decodeAnchor decodes the anchor state and (unsigned) anchor block of a whole-chain vector through the fork-aware
++// decoding (encoding/ssz/detect): the block is decoded as a signed block with an empty signature.
++func decodeAnchor(t *testing.T, stateSSZ, blockSSZ []byte) (state.BeaconState, interfaces.ReadOnlySignedBeaconBlock) {
++	st, err := utils.DecodeState(stateSSZ)
++	require.NoError(t, err, "Failed to decode the anchor state")
++	signed := make([]byte, 0, 4+fieldparams.BLSSignatureLength+len(blockSSZ))
++	signed = binary.LittleEndian.AppendUint32(signed, uint32(4+fieldparams.BLSSignatureLength))
++	signed = append(signed, make([]byte, fieldparams.BLSSignatureLength)...)
++	signed = append(signed, blockSSZ...)
++	blk, err := utils.DecodeSignedBlock(signed)
++	require.NoError(t, err, "Failed to decode the anchor block")
++	return st, blk
+ }
+ 
+ func runPowBlockStep(t *testing.T, step Step, folder os.DirEntry, testsFolderPath string, builder *Builder) {
+diff --git a/testing/spectest/shared/common/forkchoice/service.go b/testing/spectest/shared/common/forkchoice/service.go
+index 9eff7ca..0b2d26c 100644
+--- a/testing/spectest/shared/common/forkchoice/service.go
++++ b/testing/spectest/shared/common/forkchoice/service.go
+@@ -14,6 +14,7 @@ import (
+ 	coreTime "github.com/OffchainLabs/prysm/v7/beacon-chain/core/time"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/db/filesystem"
+ 	testDB "github.com/OffchainLabs/prysm/v7/beacon-chain/db/testing"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/execution"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/forkchoice"
+ 	doublylinkedtree "github.com/OffchainLabs/prysm/v7/beacon-chain/forkchoice/doubly-linked-tree"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/operations/attestations"
+@@ -102,6 +103,9 @@ func startChainService(t testing.TB,
+ }
+ 
+ type engineMock struct {
++	// eip-bench whole-chain runner: methods a candidate adds to execution.EngineCaller are satisfied by this (nil)
++	// embedded interface, so the runner keeps compiling; the stock methods below are the mock's behaviour.
++	execution.EngineCaller
+ 	powBlocks       map[[32]byte]*ethpb.PowBlock
+ 	latestValidHash []byte
+ 	payloadStatus   error
+diff --git a/testing/spectest/shared/gloas/finality/finality.go b/testing/spectest/shared/gloas/finality/finality.go
+index 359cc06..6343100 100644
+--- a/testing/spectest/shared/gloas/finality/finality.go
++++ b/testing/spectest/shared/gloas/finality/finality.go
+@@ -8,10 +8,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+-	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+-	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+-	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+@@ -51,12 +48,7 @@ func RunFinalityTestForFork(t *testing.T, config, fork string) {
+ 			helpers.ClearCache()
+ 			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
+ 			require.NoError(t, err)
+-			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			beaconStateBase := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, beaconStateBase.UnmarshalSSZ(preBeaconStateSSZ), "Failed to unmarshal")
+-			beaconState, err := state_native.New(beaconStateBase)
+-			require.NoError(t, err)
++			beaconState := utils.DecodeSnappyState(t, preBeaconStateFile)
+ 
+ 			file, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "meta.yaml")
+ 			require.NoError(t, err)
+@@ -65,32 +57,22 @@ func RunFinalityTestForFork(t *testing.T, config, fork string) {
+ 			require.NoError(t, utils.UnmarshalYaml(file, metaYaml), "Failed to Unmarshal")
+ 
+ 			var processedState state.BeaconState
+-			var ok bool
+ 			for i := 0; i < metaYaml.BlocksCount; i++ {
+ 				filename := fmt.Sprintf("blocks_%d.ssz_snappy", i)
+ 				blockFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), filename)
+ 				require.NoError(t, err)
+ 				blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 				require.NoError(t, err, "Failed to decompress")
+-				block := &ethpb.SignedBeaconBlockGloas{}
+-				require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
+-				wsb, err := blocks.NewSignedBeaconBlock(block)
+-				require.NoError(t, err)
++				wsb, err := utils.DecodeSignedBlock(blockSSZ)
++				require.NoError(t, err, "Failed to decode the block")
+ 				processedState, err = transition.ExecuteStateTransition(context.Background(), beaconState, wsb)
+ 				require.NoError(t, err)
+-				beaconState, ok = processedState.(*state_native.BeaconState)
+-				require.Equal(t, true, ok)
++				beaconState = processedState
+ 			}
+ 
+ 			postBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "post.ssz_snappy")
+ 			require.NoError(t, err)
+-			postBeaconStateSSZ, err := snappy.Decode(nil /* dst */, postBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			postBeaconState := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
+-			container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](beaconState.ToContainerUnsafe())
+-			require.NoError(t, err)
+-			require.DeepSSZEqual(t, container, postBeaconState, "Post state does not match expected")
++			utils.RequireStateSSZ(t, beaconState, postBeaconStateFile, "Post state does not match expected")
+ 		})
+ 	}
+ }
+diff --git a/testing/spectest/shared/gloas/sanity/block_processing.go b/testing/spectest/shared/gloas/sanity/block_processing.go
+index 24a0611..e50a029 100644
+--- a/testing/spectest/shared/gloas/sanity/block_processing.go
++++ b/testing/spectest/shared/gloas/sanity/block_processing.go
+@@ -11,11 +11,8 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+-	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+ 	"github.com/OffchainLabs/prysm/v7/build/bazel"
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+-	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+-	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+@@ -56,12 +53,7 @@ func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string
+ 			helpers.ClearCache()
+ 			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
+ 			require.NoError(t, err)
+-			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			beaconStateBase := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, beaconStateBase.UnmarshalSSZ(preBeaconStateSSZ), "Failed to unmarshal")
+-			beaconState, err := state_native.New(beaconStateBase)
+-			require.NoError(t, err)
++			beaconState := utils.DecodeSnappyState(t, preBeaconStateFile)
+ 
+ 			file, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "meta.yaml")
+ 			require.NoError(t, err)
+@@ -71,23 +63,19 @@ func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string
+ 
+ 			var transitionError error
+ 			var processedState state.BeaconState
+-			var ok bool
+ 			for i := 0; i < metaYaml.BlocksCount; i++ {
+ 				filename := fmt.Sprintf("blocks_%d.ssz_snappy", i)
+ 				blockFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), filename)
+ 				require.NoError(t, err)
+ 				blockSSZ, err := snappy.Decode(nil /* dst */, blockFile)
+ 				require.NoError(t, err, "Failed to decompress")
+-				block := &ethpb.SignedBeaconBlockGloas{}
+-				require.NoError(t, block.UnmarshalSSZ(blockSSZ), "Failed to unmarshal")
+-				wsb, err := blocks.NewSignedBeaconBlock(block)
+-				require.NoError(t, err)
++				wsb, err := utils.DecodeSignedBlock(blockSSZ)
++				require.NoError(t, err, "Failed to decode the block")
+ 				processedState, transitionError = transition.ExecuteStateTransition(context.Background(), beaconState, wsb)
+ 				if transitionError != nil {
+ 					break
+ 				}
+-				beaconState, ok = processedState.(*state_native.BeaconState)
+-				require.Equal(t, true, ok)
++				beaconState = processedState
+ 			}
+ 
+ 			// If the post.ssz is not present, it means the test should fail on our end.
+@@ -106,14 +94,7 @@ func RunBlockProcessingTestForFork(t *testing.T, config, fork, folderPath string
+ 
+ 				postBeaconStateFile, err := os.ReadFile(postSSZFilepath) // #nosec G304
+ 				require.NoError(t, err)
+-				postBeaconStateSSZ, err := snappy.Decode(nil /* dst */, postBeaconStateFile)
+-				require.NoError(t, err, "Failed to decompress")
+-
+-				postBeaconState := &ethpb.BeaconStateGloas{}
+-				require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
+-				container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](beaconState.ToContainerUnsafe())
+-				require.NoError(t, err)
+-				require.DeepSSZEqual(t, container, postBeaconState, "Post state does not match expected")
++				utils.RequireStateSSZ(t, beaconState, postBeaconStateFile, "Post state does not match expected")
+ 			} else {
+ 				// Note: This doesn't test anything worthwhile. It essentially tests
+ 				// that *any* error has occurred, not any specific error.
+diff --git a/testing/spectest/shared/gloas/sanity/slot_processing.go b/testing/spectest/shared/gloas/sanity/slot_processing.go
+index d10ba5f..b0d5484 100644
+--- a/testing/spectest/shared/gloas/sanity/slot_processing.go
++++ b/testing/spectest/shared/gloas/sanity/slot_processing.go
+@@ -8,13 +8,10 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
+-	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+ 	"github.com/OffchainLabs/prysm/v7/config/params"
+-	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+-	"github.com/golang/snappy"
+ )
+ 
+ func init() {
+@@ -46,12 +43,7 @@ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
+ 			helpers.ClearCache()
+ 			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
+ 			require.NoError(t, err)
+-			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			base := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, base.UnmarshalSSZ(preBeaconStateSSZ), "Failed to unmarshal")
+-			beaconState, err := state_native.NewUnsafe(base)
+-			require.NoError(t, err)
++			beaconState := utils.DecodeSnappyState(t, preBeaconStateFile)
+ 
+ 			file, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "slots.yaml")
+ 			require.NoError(t, err)
+@@ -61,10 +53,6 @@ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
+ 
+ 			postBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "post.ssz_snappy")
+ 			require.NoError(t, err)
+-			postBeaconStateSSZ, err := snappy.Decode(nil /* dst */, postBeaconStateFile)
+-			require.NoError(t, err, "Failed to decompress")
+-			postBeaconState := &ethpb.BeaconStateGloas{}
+-			require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
+ 			// Optional time bound of a vector (meta.yaml `max_seconds`): the hidden vectors of tasks with a performance requirement.
+ 			maxSeconds := uint64(0)
+ 			if metaFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "meta.yaml"); err == nil {
+@@ -82,9 +70,7 @@ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
+ 				t.Fatalf("slot processing took %v, bound is %ds", time.Since(start), maxSeconds)
+ 			}
+ 
+-			container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](postState.ToContainer())
+-			require.NoError(t, err)
+-			require.DeepSSZEqual(t, container, postBeaconState, "Did not receive expected post state")
++			utils.RequireStateSSZ(t, postState, postBeaconStateFile, "Did not receive expected post state")
+ 		})
+ 	}
+ }
+diff --git a/testing/spectest/utils/wholechain.go b/testing/spectest/utils/wholechain.go
+new file mode 100644
+index 0000000..dfcbf3b
+--- /dev/null
++++ b/testing/spectest/utils/wholechain.go
+@@ -0,0 +1,86 @@
++package utils
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/p2p"
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
++	"github.com/OffchainLabs/prysm/v7/consensus-types/primitives"
++	"github.com/OffchainLabs/prysm/v7/encoding/ssz/detect"
++	"github.com/golang/snappy"
++	"github.com/pkg/errors"
++)
++
++// Whole-chain spec-test runners (eip-bench): states and blocks are decoded through Prysm's standard fork-aware SSZ
++// entry points (encoding/ssz/detect: a state by its fork version, a signed block by its slot and the fork schedule), and
++// a post state is compared by its SSZ encoding. The runners therefore name no fork-specific Go type: whatever types a
++// fork's version maps to in detect are the ones the vectors run through.
++
++// DecodeState decodes the SSZ bytes of a beacon state of any fork.
++func DecodeState(b []byte) (state.BeaconState, error) {
++	u, err := detect.FromState(b)
++	if err != nil {
++		return nil, errors.Wrap(err, "detect state fork")
++	}
++	return u.UnmarshalBeaconState(b)
++}
++
++// DecodeSignedBlock decodes the SSZ bytes of a signed beacon block of any fork (by its slot and the fork schedule).
++func DecodeSignedBlock(b []byte) (interfaces.SignedBeaconBlock, error) {
++	u, err := detect.FromBlock(b)
++	if err != nil {
++		return nil, errors.Wrap(err, "detect block fork")
++	}
++	return u.UnmarshalBeaconBlock(b)
++}
++
++// DecodeSignedEnvelope decodes the SSZ bytes of a signed execution payload envelope of `epoch`: the message type the
++// client decodes gossip envelopes of that epoch with (p2p.GossipTopicMappings), wrapped by the fork-aware
++// blocks.NewSignedExecutionPayloadEnvelope.
++func DecodeSignedEnvelope(t testing.TB, b []byte, epoch primitives.Epoch) interfaces.ROSignedExecutionPayloadEnvelope {
++	msg := p2p.GossipTopicMappings(p2p.ExecutionPayloadEnvelopeTopicFormat, epoch)
++	u, ok := msg.(interface{ UnmarshalSSZ([]byte) error })
++	if !ok {
++		t.Fatalf("envelope message type %T of epoch %d has no SSZ decoding", msg, epoch)
++	}
++	if err := u.UnmarshalSSZ(b); err != nil {
++		t.Fatalf("Failed to decode the signed envelope as %T: %v", msg, err)
++	}
++	env, err := blocks.NewSignedExecutionPayloadEnvelope(msg)
++	if err != nil {
++		t.Fatalf("Failed to wrap the signed envelope %T: %v", msg, err)
++	}
++	return env
++}
++
++// DecodeSnappyState reads <name> (snappy SSZ) of a test folder and decodes it as a beacon state.
++func DecodeSnappyState(t testing.TB, raw []byte) state.BeaconState {
++	b, err := snappy.Decode(nil /* dst */, raw)
++	if err != nil {
++		t.Fatalf("Failed to decompress: %v", err)
++	}
++	st, err := DecodeState(b)
++	if err != nil {
++		t.Fatalf("Failed to decode the state: %v", err)
++	}
++	return st
++}
++
++// RequireStateSSZ fails unless the SSZ encoding of st is `want` (snappy-compressed SSZ of the expected post state).
++func RequireStateSSZ(t testing.TB, st state.BeaconState, wantSnappy []byte, msg string) {
++	want, err := snappy.Decode(nil /* dst */, wantSnappy)
++	if err != nil {
++		t.Fatalf("Failed to decompress: %v", err)
++	}
++	got, err := st.MarshalSSZ()
++	if err != nil {
++		t.Fatalf("%s: cannot encode the post state: %v", msg, err)
++	}
++	if !bytes.Equal(got, want) {
++		gr, _ := st.HashTreeRoot(t.Context())
++		t.Fatalf("%s: post state differs (%d bytes, root %#x; expected %d bytes)", msg, len(got), gr, len(want))
++	}
++}

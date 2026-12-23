@@ -1,0 +1,66 @@
+From 0ee6e0e05fc111008194c12a4341200fab05ae3e Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 29 Nov 2026 06:00:00 +0100
+Subject: [PATCH] State-test runner: block environment, execution context and
+ receipt builder fields an EIP adds
+
+The BlockEnvExt and EthBlockExecutionCtx literals of the fixture runners
+take a default for a new field, as their receipt literals do
+(runner-new-types), and the ReceiptBuilderCtx pattern ignores one: a
+candidate that adds a field to any of these evm2 structs no longer
+fails the release build of eest-runner.
+---
+ crates/eest/src/blockchaintest/execute.rs | 8 ++++++--
+ crates/eest/src/execute.rs                | 3 ++-
+ 2 files changed, 8 insertions(+), 3 deletions(-)
+
+diff --git a/crates/eest/src/blockchaintest/execute.rs b/crates/eest/src/blockchaintest/execute.rs
+index 79c7150..200b3db 100644
+--- a/crates/eest/src/blockchaintest/execute.rs
++++ b/crates/eest/src/blockchaintest/execute.rs
+@@ -543,6 +543,8 @@ fn execute_block<'a>(
+         parent_beacon_block_root: beacon_root,
+         ommers: Cow::Owned(ommers),
+         withdrawals: Some(Cow::Owned(withdrawals)),
++        // eip-bench: a field an EIP adds to the execution context keeps its default.
++        ..Default::default()
+     };
+     let reward = base_block_reward(spec);
+     let rules = EthBlockRules {
+@@ -902,7 +904,8 @@ impl ReceiptBuilder for HarnessReceiptBuilder {
+         &self,
+         ctx: ReceiptBuilderCtx<TxType, TxResult<T>>,
+     ) -> ReceiptEnvelope {
+-        let ReceiptBuilderCtx { tx_type, result, cumulative_gas_used } = ctx;
++        // eip-bench: a field an EIP adds to the receipt builder context is not read here.
++        let ReceiptBuilderCtx { tx_type, result, cumulative_gas_used, .. } = ctx;
+         let receipt = Receipt {
+             status: Eip658Value::Eip658(result.is_success()),
+             cumulative_gas_used,
+@@ -1122,7 +1125,8 @@ fn block_env_from_header(
+         blob_basefee,
+         slot_num: header.slot_number.unwrap_or_default(),
+         ext: (),
+-        _non_exhaustive: (),
++        // eip-bench: a field an EIP adds to the block environment keeps its default.
++        ..Default::default()
+     })
+ }
+ 
+diff --git a/crates/eest/src/execute.rs b/crates/eest/src/execute.rs
+index 76c3f91..29519e1 100644
+--- a/crates/eest/src/execute.rs
++++ b/crates/eest/src/execute.rs
+@@ -560,7 +560,8 @@ fn parse_block(env: &Env, blob_params: Option<&BlobParams>) -> BlockEnv {
+             }),
+         slot_num: env.slot_number.unwrap_or_default(),
+         ext: (),
+-        _non_exhaustive: (),
++        // eip-bench: a field an EIP adds to the block environment keeps its default.
++        ..Default::default()
+     }
+ }
+ 
+-- 
+2.56.0
+

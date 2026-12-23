@@ -1,0 +1,17 @@
+--- a/crates/eest/src/types.rs
++++ b/crates/eest/src/types.rs
+@@ -34,8 +34,13 @@
+ }
+ 
+ /// State test block environment.
++///
++/// eip-bench: an `env` field this runner does not know is ignored, as geth's `evm statetest` and
++/// nethtest ignore it: a task's EIP may add an optional field to the state-test env (one whose
++/// value the fixture states at its spec default, say), and a candidate cannot extend this protected
++/// model, so rejecting the whole file failed every Reth candidate on it alone.
+ #[derive(Clone, Debug, Deserialize)]
+-#[serde(rename_all = "camelCase", deny_unknown_fields)]
++#[serde(rename_all = "camelCase")]
+ pub struct Env {
+     /// Chain ID for transaction execution.
+     #[serde(rename = "currentChainID")]

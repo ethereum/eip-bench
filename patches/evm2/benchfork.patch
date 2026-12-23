@@ -1,0 +1,195 @@
+From 4f28bc88c4b93057e378b812ee289a56b9c8c565 Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 15 Nov 2026 18:36:40 +0100
+Subject: [PATCH] BenchFork scaffold: SpecId::BENCHFORK after AMSTERDAM
+ (Amsterdam rules), EEST fork names
+
+---
+ Cargo.toml                                |  2 ++
+ crates/cli/src/ethereum.rs                |  1 +
+ crates/cli/src/reference.rs               | 10 +++++++++-
+ crates/eest/src/blockchaintest/execute.rs |  7 ++++++-
+ crates/eest/src/blockchaintest/types.rs   | 13 +++++++++++--
+ crates/evm2/src/precompiles/mod.rs        |  2 +-
+ crates/evm2/src/spec_id.rs                |  5 ++++-
+ 7 files changed, 34 insertions(+), 6 deletions(-)
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 1a56a47f..4267c913 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -189,6 +189,8 @@ lto = "thin"
+ codegen-units = 1
+ 
+ [patch.crates-io]
++# eip-bench: the BenchFork alloy-hardforks checkout next to this tree (standalone evm2 builds).
++alloy-hardforks = { path = "../alloy-hardforks/crates/hardforks" }
+ # faster compile times: https://github.com/arkworks-rs/algebra/issues/1104
+ ark-ec = { git = "https://github.com/DaniPopes/algebra", rev = "a71d9795e2e527cd0c80e6831bd957134de30d22" }
+ ark-bls12-381 = { git = "https://github.com/DaniPopes/algebra", rev = "a71d9795e2e527cd0c80e6831bd957134de30d22" }
+diff --git a/crates/cli/src/ethereum.rs b/crates/cli/src/ethereum.rs
+index db7156bd..5d76cf7f 100644
+--- a/crates/cli/src/ethereum.rs
++++ b/crates/cli/src/ethereum.rs
+@@ -37,6 +37,7 @@ const fn spec_for_hardfork(hardfork: EthereumHardfork) -> Option<SpecId> {
+         | EthereumHardfork::Bpo4
+         | EthereumHardfork::Bpo5 => SpecId::OSAKA,
+         EthereumHardfork::Amsterdam => SpecId::AMSTERDAM,
++        EthereumHardfork::BenchFork => SpecId::BENCHFORK,
+         _ => return None,
+     })
+ }
+diff --git a/crates/cli/src/reference.rs b/crates/cli/src/reference.rs
+index 5630fc2b..b0a86897 100644
+--- a/crates/cli/src/reference.rs
++++ b/crates/cli/src/reference.rs
+@@ -9,10 +9,18 @@ use revm::primitives::hardfork::SpecId as ReferenceSpecId;
+ ///
+ /// Panics when the reference implementation has no counterpart of `spec`.
+ pub fn spec_id(spec: SpecId) -> ReferenceSpecId {
++    macro_rules! reference_variant {
++        (BENCHFORK) => {
++            ReferenceSpecId::AMSTERDAM
++        };
++        ($variant:ident) => {
++            ReferenceSpecId::$variant
++        };
++    }
+     macro_rules! convert {
+         ([$spec:ident] $($variant:ident $lower:ident,)*) => {
+             match $spec {
+-                $(SpecId::$variant => ReferenceSpecId::$variant,)*
++                $(SpecId::$variant => reference_variant!($variant),)*
+                 other => panic!("unsupported spec: {other:?}"),
+             }
+         };
+diff --git a/crates/eest/src/blockchaintest/execute.rs b/crates/eest/src/blockchaintest/execute.rs
+index fdb00c28..0b24fca8 100644
+--- a/crates/eest/src/blockchaintest/execute.rs
++++ b/crates/eest/src/blockchaintest/execute.rs
+@@ -1421,7 +1421,9 @@ enum Activation {
+ impl ForkStage {
+     /// A stage whose blob fork is the latest one the spec enables.
+     const fn new(spec: SpecId) -> Self {
+-        let blob_fork = if spec.enables(SpecId::AMSTERDAM) {
++        let blob_fork = if spec.enables(SpecId::BENCHFORK) {
++            Some(BlobFork::BenchFork)
++        } else if spec.enables(SpecId::AMSTERDAM) {
+             Some(BlobFork::Amsterdam)
+         } else if spec.enables(SpecId::OSAKA) {
+             Some(BlobFork::Osaka)
+@@ -1597,6 +1599,9 @@ const fn fork_schedule(fork: ForkSpec) -> Option<ForkSchedule> {
+             ForkStage::bpo(BlobFork::Bpo2),
+             Some((AT_15K, ForkStage::new(SpecId::AMSTERDAM))),
+         ),
++        ForkSpec::AmsterdamToBenchForkAtTime15k => {
++            ForkSchedule::transition(SpecId::AMSTERDAM, AT_15K, SpecId::BENCHFORK)
++        }
+         fixed => match fixed.to_spec_id() {
+             Some(spec) => ForkSchedule::fixed(spec),
+             None => return None,
+diff --git a/crates/eest/src/blockchaintest/types.rs b/crates/eest/src/blockchaintest/types.rs
+index e1b05b84..3b468b07 100644
+--- a/crates/eest/src/blockchaintest/types.rs
++++ b/crates/eest/src/blockchaintest/types.rs
+@@ -335,6 +335,10 @@ pub enum ForkSpec {
+     BPO2ToAmsterdamAtTime15k,
+     /// Amsterdam.
+     Amsterdam,
++    /// Amsterdam to BenchFork transition (eip-bench).
++    AmsterdamToBenchForkAtTime15k,
++    /// BenchFork (eip-bench): the fork after Amsterdam.
++    BenchFork,
+ }
+ 
+ impl ForkSpec {
+@@ -362,6 +366,7 @@ impl ForkSpec {
+             Self::Prague => SpecId::PRAGUE,
+             Self::Osaka | Self::BPO1 | Self::BPO2 => SpecId::OSAKA,
+             Self::Amsterdam => SpecId::AMSTERDAM,
++            Self::BenchFork => SpecId::BENCHFORK,
+             Self::Constantinople
+             | Self::MergeEOF
+             | Self::MergeMeterInitCode
+@@ -381,7 +386,8 @@ impl ForkSpec {
+             | Self::BPO1ToBPO2AtTime15k
+             | Self::BPO2ToBPO3AtTime15k
+             | Self::BPO3ToBPO4AtTime15k
+-            | Self::BPO2ToAmsterdamAtTime15k => return None,
++            | Self::BPO2ToAmsterdamAtTime15k
++            | Self::AmsterdamToBenchForkAtTime15k => return None,
+         })
+     }
+ 
+@@ -417,6 +423,7 @@ impl ForkSpec {
+                 _ => Self::Osaka,
+             },
+             SpecId::AMSTERDAM => Self::Amsterdam,
++            SpecId::BENCHFORK => Self::BenchFork,
+             _ => return None,
+         })
+     }
+@@ -466,6 +473,8 @@ pub enum BlobFork {
+     Bpo4,
+     /// Amsterdam.
+     Amsterdam,
++    /// BenchFork (eip-bench).
++    BenchFork,
+ }
+ 
+ impl BlobFork {
+@@ -477,7 +486,7 @@ impl BlobFork {
+             Self::Prague => BlobParams::prague(),
+             Self::Osaka => BlobParams::osaka(),
+             Self::Bpo1 => BlobParams::bpo1(),
+-            Self::Bpo2 | Self::Amsterdam => BlobParams::bpo2(),
++            Self::Bpo2 | Self::Amsterdam | Self::BenchFork => BlobParams::bpo2(),
+             Self::Bpo3 | Self::Bpo4 => return None,
+         })
+     }
+diff --git a/crates/evm2/src/precompiles/mod.rs b/crates/evm2/src/precompiles/mod.rs
+index 710974bb..bc3e033d 100644
+--- a/crates/evm2/src/precompiles/mod.rs
++++ b/crates/evm2/src/precompiles/mod.rs
+@@ -213,7 +213,7 @@ fn cached_base_precompiles<T: EvmTypesHost>(spec: SpecId) -> &'static Precompile
+         SpecId::BERLIN | SpecId::LONDON | SpecId::MERGE | SpecId::SHANGHAI => 3,
+         SpecId::CANCUN => 4,
+         SpecId::PRAGUE => 5,
+-        SpecId::OSAKA | SpecId::AMSTERDAM => 6,
++        SpecId::OSAKA | SpecId::AMSTERDAM | SpecId::BENCHFORK => 6,
+     };
+ 
+     shared_base_precompiles::<T>()
+diff --git a/crates/evm2/src/spec_id.rs b/crates/evm2/src/spec_id.rs
+index f4e6f784..a6b2f4a6 100644
+--- a/crates/evm2/src/spec_id.rs
++++ b/crates/evm2/src/spec_id.rs
+@@ -69,6 +69,8 @@ pub enum SpecId {
+     ///
+     /// Activated at block TBD
+     AMSTERDAM,
++    /// BenchFork: the eip-bench fork after Amsterdam (Amsterdam rules until a task changes them).
++    BENCHFORK,
+ }
+ 
+ impl SpecId {
+@@ -80,7 +82,7 @@ impl SpecId {
+ 
+     /// Latest known specification ID.
+     #[doc(alias = "MAX")]
+-    pub const NEXT: Self = Self::AMSTERDAM;
++    pub const NEXT: Self = Self::BENCHFORK;
+ 
+     /// Number of SpecId variants.
+     pub const COUNT: usize = Self::NEXT as usize - Self::MIN as usize + 1;
+@@ -224,6 +226,7 @@ macro_rules! for_each_spec {
+             PRAGUE prague,
+             OSAKA osaka,
+             AMSTERDAM amsterdam,
++            BENCHFORK benchfork,
+         }
+     };
+ }
+-- 
+2.56.0
+

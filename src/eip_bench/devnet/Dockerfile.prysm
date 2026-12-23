@@ -1,0 +1,17 @@
+# Candidate Prysm build (beacon-chain + validator), minimal preset (-tags minimal), BuildKit caches for
+# Go modules and build objects so rebuilds after a small patch only recompile the touched packages.
+# Offline: with the module cache populated (GOFLAGS=-mod=mod GOPROXY=off passed via --build-arg GOPROXY=off) no network is needed.
+# Base images pinned by digest (the multi-arch index, tag kept for readability): the scored binaries and the image they
+# run in must not change between runs. Every Prysm candidate image tag follows this file (image_build.ensure_image).
+FROM golang:1.26.10-bookworm@sha256:5de7c99eb78ca5e515a4c340235d0955ec5964a5071c492c15503d7c267da473 AS builder
+ARG GOPROXY=https://proxy.golang.org,direct
+ARG JOBS=3
+ENV GOPROXY=${GOPROXY} GOMAXPROCS=${JOBS} GOFLAGS=-p=${JOBS} CGO_ENABLED=1 GOTOOLCHAIN=local
+WORKDIR /src
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
+    go mod download && go build -buildvcs=false -trimpath -tags minimal -ldflags="-s -w" -o /out/ ./cmd/beacon-chain ./cmd/validator ./cmd/prysmctl
+
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates iptables iproute2 >/dev/null && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /out/beacon-chain /out/validator /out/prysmctl /usr/local/bin/

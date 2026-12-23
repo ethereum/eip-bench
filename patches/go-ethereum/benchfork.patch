@@ -1,0 +1,449 @@
+BenchFork scaffold for go-ethereum (fork after Amsterdam, identical rules): apply to ethereum/go-ethereum aa1f2fcf512988eb8890d9352e601b898d6fdb2c.
+
+diff --git a/cmd/geth/chaincmd.go b/cmd/geth/chaincmd.go
+index 143c0a6e74381200dfd04b55bb51445fe34b6466..7ce9b16206ace3f4c553152fe4fc24ec8e73ba3c 100644
+--- a/cmd/geth/chaincmd.go
++++ b/cmd/geth/chaincmd.go
+@@ -63,6 +63,7 @@ var (
+ 			utils.CachePreimagesFlag,
+ 			utils.OverrideOsaka,
+ 			utils.OverrideAmsterdam,
++			utils.OverrideBenchFork,
+ 			utils.OverrideBPO1,
+ 			utils.OverrideBPO2,
+ 			utils.OverrideUBT,
+@@ -292,6 +293,10 @@ func initGenesis(ctx *cli.Context) error {
+ 		v := ctx.Uint64(utils.OverrideAmsterdam.Name)
+ 		overrides.OverrideAmsterdam = &v
+ 	}
++	if ctx.IsSet(utils.OverrideBenchFork.Name) {
++		v := ctx.Uint64(utils.OverrideBenchFork.Name)
++		overrides.OverrideBenchFork = &v
++	}
+ 	if ctx.IsSet(utils.OverrideBPO1.Name) {
+ 		v := ctx.Uint64(utils.OverrideBPO1.Name)
+ 		overrides.OverrideBPO1 = &v
+diff --git a/cmd/geth/config.go b/cmd/geth/config.go
+index a2c4327c2e6fe7b3185a7dadc086ccf37e6864cd..b2e9ce8d445c3454d63a0838c686dee0f94e12a4 100644
+--- a/cmd/geth/config.go
++++ b/cmd/geth/config.go
+@@ -233,6 +233,10 @@ func makeFullNode(ctx *cli.Context) *node.Node {
+ 		v := ctx.Uint64(utils.OverrideAmsterdam.Name)
+ 		cfg.Eth.OverrideAmsterdam = &v
+ 	}
++	if ctx.IsSet(utils.OverrideBenchFork.Name) {
++		v := ctx.Uint64(utils.OverrideBenchFork.Name)
++		cfg.Eth.OverrideBenchFork = &v
++	}
+ 	if ctx.IsSet(utils.OverrideBPO1.Name) {
+ 		v := ctx.Uint64(utils.OverrideBPO1.Name)
+ 		cfg.Eth.OverrideBPO1 = &v
+diff --git a/cmd/geth/main.go b/cmd/geth/main.go
+index 6bf9c3a587ec12397e9a4035dede3f12772887d2..fdaa4a1388582d50ba49f7e2698ff4dcacc1b846 100644
+--- a/cmd/geth/main.go
++++ b/cmd/geth/main.go
+@@ -58,6 +58,7 @@ var (
+ 		utils.SmartCardDaemonPathFlag,
+ 		utils.OverrideOsaka,
+ 		utils.OverrideAmsterdam,
++		utils.OverrideBenchFork,
+ 		utils.OverrideBPO1,
+ 		utils.OverrideBPO2,
+ 		utils.OverrideUBT,
+diff --git a/cmd/utils/flags.go b/cmd/utils/flags.go
+index 9ecd487ff9a00c0e2a5b8d4a2de36def8f5256fe..9d6376c294584468ce52d649197a5e01b0d082e7 100644
+--- a/cmd/utils/flags.go
++++ b/cmd/utils/flags.go
+@@ -260,6 +260,11 @@ var (
+ 		Usage:    "Manually specify the Amsterdam fork timestamp, overriding the bundled setting",
+ 		Category: flags.EthCategory,
+ 	}
++	OverrideBenchFork = &cli.Uint64Flag{
++		Name:     "override.benchfork",
++		Usage:    "Manually specify the BenchFork fork timestamp, overriding the bundled setting",
++		Category: flags.EthCategory,
++	}
+ 	OverrideBPO1 = &cli.Uint64Flag{
+ 		Name:     "override.bpo1",
+ 		Usage:    "Manually specify the bpo1 fork timestamp, overriding the bundled setting",
+diff --git a/core/genesis.go b/core/genesis.go
+index 2cc3312f02468eaac82ddcf57644f5aec2599e2f..7c5be7f9857b5730244833e96193bac0c68857bf 100644
+--- a/core/genesis.go
++++ b/core/genesis.go
+@@ -279,11 +279,12 @@ func (e *GenesisMismatchError) Error() string {
+ 
+ // ChainOverrides contains the changes to chain config.
+ type ChainOverrides struct {
+-	OverrideOsaka     *uint64
+-	OverrideAmsterdam *uint64
+-	OverrideBPO1      *uint64
+-	OverrideBPO2      *uint64
+-	OverrideUBT       *uint64
++	OverrideOsaka      *uint64
++	OverrideAmsterdam  *uint64
++	OverrideBenchFork *uint64
++	OverrideBPO1       *uint64
++	OverrideBPO2       *uint64
++	OverrideUBT        *uint64
+ }
+ 
+ // apply applies the chain overrides on the supplied chain config.
+@@ -297,6 +298,9 @@ func (o *ChainOverrides) apply(cfg *params.ChainConfig) error {
+ 	if o.OverrideAmsterdam != nil {
+ 		cfg.AmsterdamTime = o.OverrideAmsterdam
+ 	}
++	if o.OverrideBenchFork != nil {
++		cfg.BenchForkTime = o.OverrideBenchFork
++	}
+ 	if o.OverrideBPO1 != nil {
+ 		cfg.BPO1Time = o.OverrideBPO1
+ 	}
+diff --git a/eth/backend.go b/eth/backend.go
+index 908bfd15b11041f70a19a2eaaaa0aed5ba428aeb..92c60b6dfad6d95bac90e4a83adfaae97bf2801a 100644
+--- a/eth/backend.go
++++ b/eth/backend.go
+@@ -283,6 +283,9 @@ func New(stack *node.Node, config *ethconfig.Config) (*Ethereum, error) {
+ 	if config.OverrideAmsterdam != nil {
+ 		overrides.OverrideAmsterdam = config.OverrideAmsterdam
+ 	}
++	if config.OverrideBenchFork != nil {
++		overrides.OverrideBenchFork = config.OverrideBenchFork
++	}
+ 	if config.OverrideBPO1 != nil {
+ 		overrides.OverrideBPO1 = config.OverrideBPO1
+ 	}
+diff --git a/eth/catalyst/api.go b/eth/catalyst/api.go
+index fbf1b6f8d4dbc24d9c93c3e3c7666eda902470b2..a068ef2e1e98f0c0ee72e423cb1aa256020fe495 100644
+--- a/eth/catalyst/api.go
++++ b/eth/catalyst/api.go
+@@ -231,7 +231,7 @@ func (api *ConsensusAPI) ForkchoiceUpdatedV4(ctx context.Context, update engine.
+ 			return engine.STATUS_INVALID, attributesErr("missing slot number")
+ 		case params.TargetGasLimit == nil:
+ 			return engine.STATUS_INVALID, attributesErr("missing target gas limit")
+-		case !api.checkFork(params.Timestamp, forks.Amsterdam):
++		case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
+ 			return engine.STATUS_INVALID, unsupportedForkErr("fcuV4 must only be called for amsterdam payloads")
+ 		}
+ 	}
+@@ -517,6 +517,7 @@ func (api *ConsensusAPI) GetPayloadV6(payloadID engine.PayloadID) (*engine.Execu
+ 		[]engine.PayloadVersion{engine.PayloadV4},
+ 		[]forks.Fork{
+ 			forks.Amsterdam,
++			forks.BenchFork,
+ 		})
+ }
+ 
+@@ -874,7 +875,7 @@ func (api *ConsensusAPI) NewPayloadV5(ctx context.Context, params engine.Executa
+ 		return invalidStatus, paramsErr("nil slotnumber post-amsterdam")
+ 	case params.BlockAccessList == nil:
+ 		return invalidStatus, paramsErr("nil block access list post-amsterdam")
+-	case !api.checkFork(params.Timestamp, forks.Amsterdam):
++	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
+ 		return invalidStatus, unsupportedForkErr("newPayloadV5 must only be called for amsterdam payloads")
+ 	}
+ 	requests := convertRequests(executionRequests)
+diff --git a/eth/catalyst/simulated_beacon.go b/eth/catalyst/simulated_beacon.go
+index f5d7620998607b2353d6d54d7bb62d0ea290a3dd..5b858985c16a61ae4295c312d9b6f937756350d0 100644
+--- a/eth/catalyst/simulated_beacon.go
++++ b/eth/catalyst/simulated_beacon.go
+@@ -104,7 +104,7 @@ type SimulatedBeacon struct {
+ 
+ func payloadVersion(config *params.ChainConfig, time uint64) engine.PayloadVersion {
+ 	switch config.LatestFork(time) {
+-	case forks.Amsterdam:
++	case forks.Amsterdam, forks.BenchFork:
+ 		return engine.PayloadV4
+ 	case forks.Bogota, forks.BPO5, forks.BPO4, forks.BPO3, forks.BPO2, forks.BPO1, forks.Osaka, forks.Prague, forks.Cancun:
+ 		return engine.PayloadV3
+diff --git a/eth/catalyst/witness.go b/eth/catalyst/witness.go
+index c0137ae8cc0ed7a9e809dc4c3e5beb2ddf387aac..4db6fd69d63c9a272947061f65f7cc4dd571f59d 100644
+--- a/eth/catalyst/witness.go
++++ b/eth/catalyst/witness.go
+@@ -182,7 +182,7 @@ func (api *ConsensusAPI) NewPayloadWithWitnessV5(ctx context.Context, params eng
+ 		return invalidStatus, paramsErr("nil block access list post-amsterdam")
+ 	case params.SlotNumber == nil:
+ 		return invalidStatus, paramsErr("nil slotnumber post-amsterdam")
+-	case !api.checkFork(params.Timestamp, forks.Amsterdam):
++	case !api.checkFork(params.Timestamp, forks.Amsterdam, forks.BenchFork):
+ 		return invalidStatus, unsupportedForkErr("newPayloadV5 must only be called for amsterdam payloads")
+ 	}
+ 	requests := convertRequests(executionRequests)
+diff --git a/eth/ethconfig/config.go b/eth/ethconfig/config.go
+index e09f14499e87390c09cfcd38d2f872578001407b..0d7b83c6c350a3d3af129b434d7fe4b29b31c6df 100644
+--- a/eth/ethconfig/config.go
++++ b/eth/ethconfig/config.go
+@@ -212,6 +212,9 @@ type Config struct {
+ 	// OverrideAmsterdam (TODO: remove after the fork)
+ 	OverrideAmsterdam *uint64 `toml:",omitempty"`
+ 
++	// OverrideBenchFork (TODO: remove after the fork)
++	OverrideBenchFork *uint64 `toml:",omitempty"`
++
+ 	// OverrideBPO1 (TODO: remove after the fork)
+ 	OverrideBPO1 *uint64 `toml:",omitempty"`
+ 
+diff --git a/eth/ethconfig/gen_config.go b/eth/ethconfig/gen_config.go
+index 2787b7f354829c4ee691b98358c75808c8f5cf60..5987c9914c16f6555eeaa41368dc66b252b215eb 100644
+--- a/eth/ethconfig/gen_config.go
++++ b/eth/ethconfig/gen_config.go
+@@ -65,6 +65,7 @@ func (c Config) MarshalTOML() (interface{}, error) {
+ 		EngineMaxReorgDepth     uint64
+ 		OverrideOsaka           *uint64       `toml:",omitempty"`
+ 		OverrideAmsterdam       *uint64       `toml:",omitempty"`
++		OverrideBenchFork      *uint64       `toml:",omitempty"`
+ 		OverrideBPO1            *uint64       `toml:",omitempty"`
+ 		OverrideBPO2            *uint64       `toml:",omitempty"`
+ 		OverrideUBT             *uint64       `toml:",omitempty"`
+@@ -121,6 +122,7 @@ func (c Config) MarshalTOML() (interface{}, error) {
+ 	enc.EngineMaxReorgDepth = c.EngineMaxReorgDepth
+ 	enc.OverrideOsaka = c.OverrideOsaka
+ 	enc.OverrideAmsterdam = c.OverrideAmsterdam
++	enc.OverrideBenchFork = c.OverrideBenchFork
+ 	enc.OverrideBPO1 = c.OverrideBPO1
+ 	enc.OverrideBPO2 = c.OverrideBPO2
+ 	enc.OverrideUBT = c.OverrideUBT
+@@ -181,6 +183,7 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
+ 		EngineMaxReorgDepth     *uint64
+ 		OverrideOsaka           *uint64        `toml:",omitempty"`
+ 		OverrideAmsterdam       *uint64        `toml:",omitempty"`
++		OverrideBenchFork      *uint64        `toml:",omitempty"`
+ 		OverrideBPO1            *uint64        `toml:",omitempty"`
+ 		OverrideBPO2            *uint64        `toml:",omitempty"`
+ 		OverrideUBT             *uint64        `toml:",omitempty"`
+@@ -336,6 +339,9 @@ func (c *Config) UnmarshalTOML(unmarshal func(interface{}) error) error {
+ 	if dec.OverrideAmsterdam != nil {
+ 		c.OverrideAmsterdam = dec.OverrideAmsterdam
+ 	}
++	if dec.OverrideBenchFork != nil {
++		c.OverrideBenchFork = dec.OverrideBenchFork
++	}
+ 	if dec.OverrideBPO1 != nil {
+ 		c.OverrideBPO1 = dec.OverrideBPO1
+ 	}
+diff --git a/params/config.go b/params/config.go
+index e4c1ceb276e7c76d01e4b4aa644481ee1e8bd986..0e29b8121655c90edf3f889e21a1968742f6939e 100644
+--- a/params/config.go
++++ b/params/config.go
+@@ -453,18 +453,19 @@ type ChainConfig struct {
+ 
+ 	// Fork scheduling was switched from blocks to timestamps here
+ 
+-	ShanghaiTime  *uint64 `json:"shanghaiTime,omitempty"`  // Shanghai switch time (nil = no fork, 0 = already on shanghai)
+-	CancunTime    *uint64 `json:"cancunTime,omitempty"`    // Cancun switch time (nil = no fork, 0 = already on cancun)
+-	PragueTime    *uint64 `json:"pragueTime,omitempty"`    // Prague switch time (nil = no fork, 0 = already on prague)
+-	OsakaTime     *uint64 `json:"osakaTime,omitempty"`     // Osaka switch time (nil = no fork, 0 = already on osaka)
+-	BPO1Time      *uint64 `json:"bpo1Time,omitempty"`      // BPO1 switch time (nil = no fork, 0 = already on bpo1)
+-	BPO2Time      *uint64 `json:"bpo2Time,omitempty"`      // BPO2 switch time (nil = no fork, 0 = already on bpo2)
+-	BPO3Time      *uint64 `json:"bpo3Time,omitempty"`      // BPO3 switch time (nil = no fork, 0 = already on bpo3)
+-	BPO4Time      *uint64 `json:"bpo4Time,omitempty"`      // BPO4 switch time (nil = no fork, 0 = already on bpo4)
+-	BPO5Time      *uint64 `json:"bpo5Time,omitempty"`      // BPO5 switch time (nil = no fork, 0 = already on bpo5)
+-	AmsterdamTime *uint64 `json:"amsterdamTime,omitempty"` // Amsterdam switch time (nil = no fork, 0 = already on amsterdam)
+-	BogotaTime    *uint64 `json:"bogotaTime,omitempty"`    // Bogota switch time (nil = no fork, 0 = already on bogota)
+-	UBTTime       *uint64 `json:"ubtTime,omitempty"`       // UBT switch time (nil = no fork, 0 = already on UBT)
++	ShanghaiTime   *uint64 `json:"shanghaiTime,omitempty"`   // Shanghai switch time (nil = no fork, 0 = already on shanghai)
++	CancunTime     *uint64 `json:"cancunTime,omitempty"`     // Cancun switch time (nil = no fork, 0 = already on cancun)
++	PragueTime     *uint64 `json:"pragueTime,omitempty"`     // Prague switch time (nil = no fork, 0 = already on prague)
++	OsakaTime      *uint64 `json:"osakaTime,omitempty"`      // Osaka switch time (nil = no fork, 0 = already on osaka)
++	BPO1Time       *uint64 `json:"bpo1Time,omitempty"`       // BPO1 switch time (nil = no fork, 0 = already on bpo1)
++	BPO2Time       *uint64 `json:"bpo2Time,omitempty"`       // BPO2 switch time (nil = no fork, 0 = already on bpo2)
++	BPO3Time       *uint64 `json:"bpo3Time,omitempty"`       // BPO3 switch time (nil = no fork, 0 = already on bpo3)
++	BPO4Time       *uint64 `json:"bpo4Time,omitempty"`       // BPO4 switch time (nil = no fork, 0 = already on bpo4)
++	BPO5Time       *uint64 `json:"bpo5Time,omitempty"`       // BPO5 switch time (nil = no fork, 0 = already on bpo5)
++	AmsterdamTime  *uint64 `json:"amsterdamTime,omitempty"`  // Amsterdam switch time (nil = no fork, 0 = already on amsterdam)
++	BenchForkTime *uint64 `json:"benchForkTime,omitempty"` // BenchFork switch time (nil = no fork, 0 = already on benchfork)
++	BogotaTime     *uint64 `json:"bogotaTime,omitempty"`     // Bogota switch time (nil = no fork, 0 = already on bogota)
++	UBTTime        *uint64 `json:"ubtTime,omitempty"`        // UBT switch time (nil = no fork, 0 = already on UBT)
+ 
+ 	// TerminalTotalDifficulty is the amount of total difficulty reached by
+ 	// the network that triggers the consensus upgrade.
+@@ -601,6 +602,9 @@ func (c *ChainConfig) String() string {
+ 	if c.AmsterdamTime != nil {
+ 		result += fmt.Sprintf(", AmsterdamTime: %v", *c.AmsterdamTime)
+ 	}
++	if c.BenchForkTime != nil {
++		result += fmt.Sprintf(", BenchForkTime: %v", *c.BenchForkTime)
++	}
+ 	if c.BogotaTime != nil {
+ 		result += fmt.Sprintf(", BogotaTime: %v", *c.BogotaTime)
+ 	}
+@@ -699,6 +703,9 @@ func (c *ChainConfig) Description() string {
+ 	if c.AmsterdamTime != nil {
+ 		banner += fmt.Sprintf(" - Amsterdam:                   @%-10v\n", *c.AmsterdamTime)
+ 	}
++	if c.BenchForkTime != nil {
++		banner += fmt.Sprintf(" - BenchFork:                  @%-10v\n", *c.BenchForkTime)
++	}
+ 	if c.BogotaTime != nil {
+ 		banner += fmt.Sprintf(" - Bogota:                      @%-10v\n", *c.BogotaTime)
+ 	}
+@@ -879,6 +886,11 @@ func (c *ChainConfig) IsAmsterdam(num *big.Int, time uint64) bool {
+ 	return c.IsLondon(num) && isTimestampForked(c.AmsterdamTime, time)
+ }
+ 
++// IsBenchFork returns whether time is either equal to the BenchFork fork time or greater.
++func (c *ChainConfig) IsBenchFork(num *big.Int, time uint64) bool {
++	return c.IsLondon(num) && isTimestampForked(c.BenchForkTime, time)
++}
++
+ // IsBogota returns whether time is either equal to the Bogota fork time or greater.
+ func (c *ChainConfig) IsBogota(num *big.Int, time uint64) bool {
+ 	return c.IsLondon(num) && isTimestampForked(c.BogotaTime, time)
+@@ -970,6 +982,7 @@ func (c *ChainConfig) CheckConfigForkOrder() error {
+ 		{name: "bpo4", timestamp: c.BPO4Time, optional: true},
+ 		{name: "bpo5", timestamp: c.BPO5Time, optional: true},
+ 		{name: "amsterdam", timestamp: c.AmsterdamTime, optional: true},
++		{name: "benchFork", timestamp: c.BenchForkTime, optional: true},
+ 		{name: "bogota", timestamp: c.BogotaTime, optional: true},
+ 	} {
+ 		if lastFork.name != "" {
+@@ -1007,6 +1020,11 @@ func (c *ChainConfig) CheckConfigForkOrder() error {
+ 		}
+ 	}
+ 
++	// BenchFork inherits all Amsterdam rules, so it cannot be scheduled without Amsterdam.
++	if c.BenchForkTime != nil && c.AmsterdamTime == nil {
++		return fmt.Errorf("unsupported fork ordering: amsterdam not enabled, but benchFork enabled at timestamp %v", *c.BenchForkTime)
++	}
++
+ 	// Check that all forks with blobs explicitly define the blob schedule configuration.
+ 	bsc := c.BlobScheduleConfig
+ 	if bsc == nil {
+@@ -1142,6 +1160,9 @@ func (c *ChainConfig) checkCompatible(newcfg *ChainConfig, headNumber *big.Int,
+ 	if isForkTimestampIncompatible(c.AmsterdamTime, newcfg.AmsterdamTime, headTimestamp) {
+ 		return newTimestampCompatError("Amsterdam fork timestamp", c.AmsterdamTime, newcfg.AmsterdamTime)
+ 	}
++	if isForkTimestampIncompatible(c.BenchForkTime, newcfg.BenchForkTime, headTimestamp) {
++		return newTimestampCompatError("BenchFork fork timestamp", c.BenchForkTime, newcfg.BenchForkTime)
++	}
+ 	if isForkTimestampIncompatible(c.BogotaTime, newcfg.BogotaTime, headTimestamp) {
+ 		return newTimestampCompatError("Bogota fork timestamp", c.BogotaTime, newcfg.BogotaTime)
+ 	}
+@@ -1166,6 +1187,8 @@ func (c *ChainConfig) LatestFork(time uint64) forks.Fork {
+ 	switch {
+ 	case c.IsBogota(london, time):
+ 		return forks.Bogota
++	case c.IsBenchFork(london, time):
++		return forks.BenchFork
+ 	case c.IsAmsterdam(london, time):
+ 		return forks.Amsterdam
+ 	case c.IsBPO5(london, time):
+@@ -1251,6 +1274,8 @@ func (c *ChainConfig) Timestamp(fork forks.Fork) *uint64 {
+ 	switch {
+ 	case fork == forks.Bogota:
+ 		return c.BogotaTime
++	case fork == forks.BenchFork:
++		return c.BenchForkTime
+ 	case fork == forks.Amsterdam:
+ 		return c.AmsterdamTime
+ 	case fork == forks.BPO5:
+@@ -1416,7 +1441,7 @@ type Rules struct {
+ 	IsByzantium, IsConstantinople, IsPetersburg, IsIstanbul bool
+ 	IsBerlin, IsLondon                                      bool
+ 	IsMerge, IsShanghai, IsCancun, IsPrague, IsOsaka        bool
+-	IsAmsterdam, IsBogota, IsUBT                            bool
++	IsAmsterdam, IsBenchFork, IsBogota, IsUBT              bool
+ }
+ 
+ // Rules ensures c's ChainID is not nil.
+@@ -1442,6 +1467,7 @@ func (c *ChainConfig) Rules(num *big.Int, isMerge bool, timestamp uint64) Rules
+ 		IsPrague:         isMerge && c.IsPrague(num, timestamp),
+ 		IsOsaka:          isMerge && c.IsOsaka(num, timestamp),
+ 		IsAmsterdam:      isMerge && c.IsAmsterdam(num, timestamp),
++		IsBenchFork:     isMerge && c.IsBenchFork(num, timestamp),
+ 		IsBogota:         isMerge && c.IsBogota(num, timestamp),
+ 		IsUBT:            isUBT,
+ 		IsEIP4762:        isUBT,
+diff --git a/params/forks/forks.go b/params/forks/forks.go
+index 8308d15fbf25ae72b1a59f824108769d1be1b7d2..ab722a041f6fb4a82f5b83b976a206e789c89cbf 100644
+--- a/params/forks/forks.go
++++ b/params/forks/forks.go
+@@ -46,6 +46,7 @@ const (
+ 	BPO4
+ 	BPO5
+ 	Amsterdam
++	BenchFork
+ 	Bogota
+ )
+ 
+@@ -85,5 +86,6 @@ var forkToString = map[Fork]string{
+ 	BPO4:             "BPO4",
+ 	BPO5:             "BPO5",
+ 	Amsterdam:        "Amsterdam",
++	BenchFork:       "BenchFork",
+ 	Bogota:           "Bogota",
+ }
+diff --git a/tests/init.go b/tests/init.go
+index 19cfdba33b9a5fa4445c233cdd1282a27a9d8b85..150b7c0c5951555264b94edcabf760e3ff1e6544 100644
+--- a/tests/init.go
++++ b/tests/init.go
+@@ -772,6 +772,70 @@ var Forks = map[string]*params.ChainConfig{
+ 			BPO2:   params.DefaultBPO2BlobConfig,
+ 		},
+ 	},
++	"BenchFork": {
++		ChainID:                 big.NewInt(1),
++		HomesteadBlock:          big.NewInt(0),
++		EIP150Block:             big.NewInt(0),
++		EIP155Block:             big.NewInt(0),
++		EIP158Block:             big.NewInt(0),
++		ByzantiumBlock:          big.NewInt(0),
++		ConstantinopleBlock:     big.NewInt(0),
++		PetersburgBlock:         big.NewInt(0),
++		IstanbulBlock:           big.NewInt(0),
++		MuirGlacierBlock:        big.NewInt(0),
++		BerlinBlock:             big.NewInt(0),
++		LondonBlock:             big.NewInt(0),
++		ArrowGlacierBlock:       big.NewInt(0),
++		MergeNetsplitBlock:      big.NewInt(0),
++		TerminalTotalDifficulty: big.NewInt(0),
++		ShanghaiTime:            u64(0),
++		CancunTime:              u64(0),
++		PragueTime:              u64(0),
++		OsakaTime:               u64(0),
++		BPO1Time:                u64(0),
++		BPO2Time:                u64(0),
++		AmsterdamTime:           u64(0),
++		BenchForkTime:          u64(0),
++		DepositContractAddress:  params.MainnetChainConfig.DepositContractAddress,
++		BlobScheduleConfig: &params.BlobScheduleConfig{
++			Cancun: params.DefaultCancunBlobConfig,
++			Prague: params.DefaultPragueBlobConfig,
++			BPO1:   params.DefaultBPO1BlobConfig,
++			BPO2:   params.DefaultBPO2BlobConfig,
++		},
++	},
++	"AmsterdamToBenchForkAtTime15k": {
++		ChainID:                 big.NewInt(1),
++		HomesteadBlock:          big.NewInt(0),
++		EIP150Block:             big.NewInt(0),
++		EIP155Block:             big.NewInt(0),
++		EIP158Block:             big.NewInt(0),
++		ByzantiumBlock:          big.NewInt(0),
++		ConstantinopleBlock:     big.NewInt(0),
++		PetersburgBlock:         big.NewInt(0),
++		IstanbulBlock:           big.NewInt(0),
++		MuirGlacierBlock:        big.NewInt(0),
++		BerlinBlock:             big.NewInt(0),
++		LondonBlock:             big.NewInt(0),
++		ArrowGlacierBlock:       big.NewInt(0),
++		MergeNetsplitBlock:      big.NewInt(0),
++		TerminalTotalDifficulty: big.NewInt(0),
++		ShanghaiTime:            u64(0),
++		CancunTime:              u64(0),
++		PragueTime:              u64(0),
++		OsakaTime:               u64(0),
++		BPO1Time:                u64(0),
++		BPO2Time:                u64(0),
++		AmsterdamTime:           u64(0),
++		BenchForkTime:          u64(15_000),
++		DepositContractAddress:  params.MainnetChainConfig.DepositContractAddress,
++		BlobScheduleConfig: &params.BlobScheduleConfig{
++			Cancun: params.DefaultCancunBlobConfig,
++			Prague: params.DefaultPragueBlobConfig,
++			BPO1:   params.DefaultBPO1BlobConfig,
++			BPO2:   params.DefaultBPO2BlobConfig,
++		},
++	},
+ 	"Verkle": {
+ 		ChainID:                 big.NewInt(1),
+ 		HomesteadBlock:          big.NewInt(0),

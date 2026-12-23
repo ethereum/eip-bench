@@ -1,0 +1,447 @@
+From 53792b026175a9f403e9edb21f3d8b0e88da45a6 Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sun, 15 Nov 2026 18:39:06 +0100
+Subject: [PATCH] eip-bench fixture runner: eest-runner (statetest on evm2,
+ blocktest via ef-tests run_strict)
+
+---
+ Cargo.lock                                    |  51 ++++++
+ Cargo.toml                                    |   2 +
+ testing/eest-runner/Cargo.toml                |  17 ++
+ testing/eest-runner/src/main.rs               | 108 +++++++++++
+ testing/ef-tests/src/cases/blockchain_test.rs | 170 ++++++++++++++++++
+ 5 files changed, 348 insertions(+)
+ create mode 100644 testing/eest-runner/Cargo.toml
+ create mode 100644 testing/eest-runner/src/main.rs
+
+diff --git a/Cargo.lock b/Cargo.lock
+index b855e6ba1..fcd7422d3 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -3434,6 +3434,15 @@ dependencies = [
+  "syn 2.0.119",
+ ]
+ 
++[[package]]
++name = "eest-runner"
++version = "2.11.0"
++dependencies = [
++ "ef-tests",
++ "evm2-eest",
++ "serde_json",
++]
++
+ [[package]]
+ name = "ef-test-runner"
+ version = "2.11.0"
+@@ -3617,6 +3626,12 @@ dependencies = [
+  "windows-sys 0.61.2",
+ ]
+ 
++[[package]]
++name = "escape8259"
++version = "0.5.4"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "9f1f0d310082fd5de539d4f41601182241147498444a7695c520288a0cdbead6"
++
+ [[package]]
+ name = "ethereum_hashing"
+ version = "0.8.0"
+@@ -3728,6 +3743,29 @@ dependencies = [
+  "wincode",
+ ]
+ 
++[[package]]
++name = "evm2-eest"
++version = "0.1.0"
++dependencies = [
++ "alloy-consensus",
++ "alloy-eip7928",
++ "alloy-eips",
++ "alloy-primitives",
++ "alloy-rlp",
++ "alloy-rpc-types-eth",
++ "alloy-trie",
++ "anstyle",
++ "evm2",
++ "k256 0.14.0",
++ "libtest-mimic",
++ "postcard",
++ "serde",
++ "serde_json",
++ "thiserror 2.0.21",
++ "walkdir",
++ "zstd",
++]
++
+ [[package]]
+ name = "evm2-inspectors"
+ version = "0.1.0"
+@@ -5955,6 +5993,18 @@ dependencies = [
+  "zstd-sys",
+ ]
+ 
++[[package]]
++name = "libtest-mimic"
++version = "0.8.2"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "14e6ba06f0ade6e504aff834d7c34298e5155c6baca353cc6a4aaff2f9fd7f33"
++dependencies = [
++ "anstream",
++ "anstyle",
++ "clap",
++ "escape8259",
++]
++
+ [[package]]
+ name = "libz-sys"
+ version = "1.1.29"
+@@ -11637,6 +11687,7 @@ version = "1.0.151"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "c841b55ecdae098c80dcae9cf767f6f8a0c2cdb3416bbef72181df4d0fe73f14"
+ dependencies = [
++ "indexmap 2.14.2",
+  "itoa",
+  "memchr",
+  "serde",
+diff --git a/Cargo.toml b/Cargo.toml
+index 646146a5c..098b01d45 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -154,6 +154,7 @@ members = [
+     "examples/txpool-tracing/",
+     "examples/custom-beacon-withdrawals",
+     "testing/ef-tests/",
++    "testing/eest-runner/",
+     "testing/testing-utils",
+     "testing/runner",
+     "crates/tracing-otlp",
+@@ -685,6 +686,7 @@ ipnet = "2.11"
+ evm2 = { path = "../evm2/crates/evm2" }
+ evm2-inspectors = { path = "../evm2/crates/inspectors" }
+ evm2-jit = { path = "../evm2/crates/jit" }
++evm2-eest = { path = "../evm2/crates/eest" }
+ 
+ [patch.crates-io]
+ alloy-hardforks = { path = "../alloy-hardforks/crates/hardforks" }
+diff --git a/testing/eest-runner/Cargo.toml b/testing/eest-runner/Cargo.toml
+new file mode 100644
+index 000000000..1c95dd352
+--- /dev/null
++++ b/testing/eest-runner/Cargo.toml
+@@ -0,0 +1,17 @@
++[package]
++name = "eest-runner"
++version.workspace = true
++description = "eip-bench: run EEST state / blockchain fixture files and print a geth-evm-style JSON report."
++edition.workspace = true
++rust-version.workspace = true
++license.workspace = true
++publish = false
++
++[[bin]]
++name = "eest-runner"
++path = "src/main.rs"
++
++[dependencies]
++ef-tests = { path = "../ef-tests", features = ["asm-keccak"] }
++evm2-eest = { git = "https://github.com/alloy-rs/evm2", rev = "66687c18b34d3bdbb899f5eb7605070615c03475" }
++serde_json.workspace = true
+diff --git a/testing/eest-runner/src/main.rs b/testing/eest-runner/src/main.rs
+new file mode 100644
+index 000000000..beb649cf8
+--- /dev/null
++++ b/testing/eest-runner/src/main.rs
+@@ -0,0 +1,108 @@
++//! eip-bench fixture runner for Reth.
++//!
++//! `eest-runner statetest <file>...`  runs EEST state tests on evm2 (the EVM Reth executes with);
++//! `eest-runner blocktest <file>...`  runs EEST blockchain tests through Reth's own block import
++//! path (the `ef-tests` crate, `run_strict`: genesis hash, every block incl. expected-invalid ones,
++//! consensus checks, execution, BAL, state root, last block hash, post state).
++//!
++//! Both print one JSON array on stdout, the shape `geth evm statetest|blocktest` prints:
++//! `[{"name": ..., "pass": bool, "fork": ..., "error": ...}]`. A test that panics fails alone.
++
++use ef_tests::{cases::blockchain_test::run_strict, models::BlockchainTest};
++use serde_json::{json, Map, Value};
++use std::{
++    collections::BTreeMap,
++    panic::{catch_unwind, AssertUnwindSafe},
++    path::Path,
++    process::ExitCode,
++};
++
++fn panic_message(p: Box<dyn std::any::Any + Send>) -> String {
++    p.downcast_ref::<&str>()
++        .map(|s| (*s).to_string())
++        .or_else(|| p.downcast_ref::<String>().cloned())
++        .unwrap_or_else(|| "panic".to_string())
++}
++
++fn result(name: &str, fork: &str, outcome: Result<(), String>) -> Value {
++    match outcome {
++        Ok(()) => json!({"name": name, "pass": true, "fork": fork}),
++        Err(e) => json!({"name": name, "pass": false, "fork": fork, "error": e}),
++    }
++}
++
++fn blocktest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
++    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
++    let raw: Map<String, Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
++    for (name, body) in raw {
++        let fork = body.get("network").and_then(Value::as_str).unwrap_or("").to_string();
++        let outcome = match serde_json::from_value::<BlockchainTest>(body) {
++            Err(e) => Err(format!("could not deserialize: {e}")),
++            Ok(case) => catch_unwind(AssertUnwindSafe(|| {
++                run_strict(&case).map_err(|e| e.to_string())
++            }))
++            .unwrap_or_else(|p| Err(format!("panic: {}", panic_message(p)))),
++        };
++        out.push(result(&name, &fork, outcome));
++    }
++    Ok(())
++}
++
++fn statetest(path: &Path, out: &mut Vec<Value>) -> Result<(), String> {
++    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
++    let raw: BTreeMap<String, Value> = serde_json::from_str(&text).map_err(|e| e.to_string())?;
++    for (name, unit) in raw {
++        let forks: Vec<String> = unit
++            .get("post")
++            .and_then(Value::as_object)
++            .map(|p| p.keys().cloned().collect())
++            .unwrap_or_default();
++        for fork in forks {
++            // One unit per fork, so each fork gets its own verdict.
++            let mut single = unit.clone();
++            let post = unit["post"][&fork].clone();
++            single["post"] = json!({ fork.clone(): post });
++            let input = json!({ name.clone(): single }).to_string();
++            let config = evm2_eest::StateTestExecuteConfig::default();
++            let outcome = catch_unwind(AssertUnwindSafe(|| {
++                evm2_eest::execute_state_tests_str(path, &input, config)
++                    .map(|_| ())
++                    .map_err(|e| e.to_string())
++            }))
++            .unwrap_or_else(|p| Err(format!("panic: {}", panic_message(p))));
++            out.push(result(&name, &fork, outcome));
++        }
++    }
++    Ok(())
++}
++
++fn main() -> ExitCode {
++    let args: Vec<String> = std::env::args().skip(1).collect();
++    let Some((cmd, files)) = args.split_first() else {
++        eprintln!("usage: eest-runner statetest|blocktest <file>...");
++        return ExitCode::from(2);
++    };
++    let run: fn(&Path, &mut Vec<Value>) -> Result<(), String> = match cmd.as_str() {
++        "statetest" => statetest,
++        "blocktest" => blocktest,
++        _ => {
++            eprintln!("unknown command {cmd}");
++            return ExitCode::from(2);
++        }
++    };
++    // Silence the default panic printer: failures are reported in the JSON.
++    std::panic::set_hook(Box::new(|_| {}));
++    let mut out = Vec::new();
++    let mut code = ExitCode::SUCCESS;
++    for f in files {
++        if let Err(e) = run(Path::new(f), &mut out) {
++            eprintln!("{f}: {e}");
++            code = ExitCode::FAILURE;
++        }
++    }
++    if out.iter().any(|r| r["pass"] == json!(false)) {
++        code = ExitCode::FAILURE;
++    }
++    println!("{}", serde_json::to_string_pretty(&out).expect("json"));
++    code
++}
+diff --git a/testing/ef-tests/src/cases/blockchain_test.rs b/testing/ef-tests/src/cases/blockchain_test.rs
+index 6f93caae7..d0d171cbc 100644
+--- a/testing/ef-tests/src/cases/blockchain_test.rs
++++ b/testing/ef-tests/src/cases/blockchain_test.rs
+@@ -368,6 +368,176 @@ fn run_case(case: &BlockchainTest) -> Result<(), Error> {
+     Ok(())
+ }
+ 
++/// eip-bench strict runner: the semantics of `geth evm blocktest`.
++///
++/// Unlike [`BlockchainTestCase::run_single_case`], this
++/// - checks the genesis header: its hash must match the fixture's and its state root the `pre` state;
++/// - runs every block: a block with `expectException` must be rejected (decode, consensus or
++///   execution failure) and is then skipped, the chain continuing from the last valid block; a
++///   block without it must be accepted;
++/// - checks that the final head is `lastblockhash` and the `postState` accounts.
++pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
++    let chain_spec = case.network.to_chain_spec();
++    let factory = create_test_provider_factory(chain_spec.clone());
++    let provider = factory.database_provider_rw().unwrap();
++
++    let genesis_sealed: reth_primitives_traits::SealedHeader = case.genesis_block_header.clone().into();
++    let computed_genesis_hash = genesis_sealed.header().hash_slow();
++    if computed_genesis_hash != case.genesis_block_header.hash {
++        return Err(Error::block_failed(
++            0,
++            Error::Assertion(format!(
++                "genesis block hash mismatch: computed {computed_genesis_hash}, fixture {}",
++                case.genesis_block_header.hash
++            )),
++        ));
++    }
++    let genesis_block =
++        SealedBlock::<Block>::from_sealed_parts(genesis_sealed, Default::default())
++            .try_recover()
++            .unwrap();
++
++    provider.insert_block(&genesis_block).map_err(|err| Error::block_failed(0, err))?;
++    provider
++        .static_file_provider()
++        .latest_writer(StaticFileSegment::Receipts)
++        .and_then(|mut writer| writer.increment_block(0))
++        .map_err(|err| Error::block_failed(0, err))?;
++
++    let genesis_state = case.pre.clone().into_genesis_state();
++    insert_genesis_state(&provider, genesis_state.iter()).map_err(|err| Error::block_failed(0, err))?;
++    insert_genesis_hashes(&provider, genesis_state.iter()).map_err(|err| Error::block_failed(0, err))?;
++    insert_genesis_history(&provider, genesis_state.iter()).map_err(|err| Error::block_failed(0, err))?;
++
++    let (genesis_root, trie_updates) = reth_trie_db::with_adapter!(provider, |A| {
++        StateRoot::<reth_trie_db::DatabaseTrieCursorFactory<_, A>, _>::from_tx(provider.tx_ref())
++            .root_with_updates()
++    })
++    .map_err(|err| Error::block_failed(0, err))?;
++    if genesis_root != genesis_block.state_root {
++        return Err(Error::block_failed(
++            0,
++            Error::Assertion(format!(
++                "genesis state root mismatch: computed {genesis_root}, header {}",
++                genesis_block.state_root
++            )),
++        ));
++    }
++    provider.write_trie_updates(trie_updates).map_err(|err| Error::block_failed(0, err))?;
++
++    let executor_provider = EthEvmConfig::ethereum(chain_spec.clone());
++    let mut parent = genesis_block;
++    let mut bal_buf = Vec::new();
++
++    for (block_index, test_block) in case.blocks.iter().enumerate() {
++        let block_index = (block_index + 1) as u64;
++        let expect_invalid = test_block.expect_exception.is_some();
++
++        // Every check runs before anything is written, so a rejected block leaves no trace.
++        let checked = (|| -> Result<_, Error> {
++            let decoded = SealedBlock::<Block>::decode(&mut test_block.rlp.as_ref())
++                .map_err(|err| Error::block_failed(block_index, err))?;
++            let block =
++                decoded.try_recover().map_err(|err| Error::block_failed(block_index, err))?;
++            if block.number != parent.number + 1 || block.parent_hash != parent.hash() {
++                return Err(Error::block_failed(
++                    block_index,
++                    Error::Assertion("block does not extend the current head".to_string()),
++                ));
++            }
++            pre_execution_checks(chain_spec.clone(), &parent, &block)
++                .map_err(|err| Error::block_failed(block_index, err))?;
++
++            let state_provider = provider.latest();
++            let state_db = StateProviderDatabase((&state_provider).into_evm_state_provider());
++            let mut executor = executor_provider.batch_executor(state_db);
++            let result = executor
++                .execute_one(&block)
++                .map_err(|err| Error::block_failed(block_index, err))?;
++            let block_access_list_hash = executor
++                .take_bal()
++                .map(|bal| {
++                    let bal = Bal::from(bal);
++                    bal.validate_gas_limit(block.gas_limit)
++                        .map(|()| bal.compute_hash_with_buf(&mut bal_buf))
++                })
++                .transpose()
++                .map_err(|err| Error::block_failed(block_index, err))?;
++            let output = BlockExecutionOutput { state: executor.into_state(), result };
++            validate_block_post_execution(&block, &chain_spec, &output, None, block_access_list_hash)
++                .map_err(|err| Error::block_failed(block_index, err))?;
++
++            let hashed_state = state_provider
++                .hashed_post_state(&output.state)
++                .map_err(|err| Error::block_failed(block_index, err))?;
++            let sorted = hashed_state.clone_into_sorted();
++            let (computed_state_root, trie_updates) = reth_trie_db::with_adapter!(provider, |A| {
++                StateRoot::<reth_trie_db::DatabaseTrieCursorFactory<_, A>, _>::overlay_root_with_updates(
++                    provider.tx_ref(),
++                    &sorted,
++                )
++            })
++            .map_err(|err| Error::block_failed(block_index, err))?;
++            if computed_state_root != block.state_root {
++                return Err(Error::block_failed(
++                    block_index,
++                    Error::Assertion("state root mismatch".to_string()),
++                ));
++            }
++            Ok((block, output, hashed_state, trie_updates))
++        })();
++
++        match (checked, expect_invalid) {
++            (Err(_), true) => continue,
++            (Err(err), false) => return Err(err),
++            (Ok(_), true) => {
++                return Err(Error::Assertion(format!(
++                    "block {block_index} was accepted, expected exception {}",
++                    test_block.expect_exception.as_deref().unwrap_or_default()
++                )))
++            }
++            (Ok((block, output, hashed_state, trie_updates)), false) => {
++                provider.insert_block(&block).map_err(|err| Error::block_failed(block_index, err))?;
++                provider
++                    .static_file_provider()
++                    .commit()
++                    .map_err(|err| Error::block_failed(block_index, err))?;
++                provider
++                    .write_state(
++                        &ExecutionOutcome::single(block.number, output),
++                        OriginalValuesKnown::Yes,
++                        StateWriteConfig::default(),
++                    )
++                    .map_err(|err| Error::block_failed(block_index, err))?;
++                provider
++                    .write_hashed_state(&hashed_state.into_sorted())
++                    .map_err(|err| Error::block_failed(block_index, err))?;
++                provider
++                    .write_trie_updates(trie_updates)
++                    .map_err(|err| Error::block_failed(block_index, err))?;
++                provider
++                    .update_history_indices(block.number..=block.number)
++                    .map_err(|err| Error::block_failed(block_index, err))?;
++                parent = block;
++            }
++        }
++    }
++
++    if parent.hash() != case.lastblockhash {
++        return Err(Error::Assertion(format!(
++            "last block hash mismatch: head {}, fixture {}",
++            parent.hash(),
++            case.lastblockhash
++        )));
++    }
++    if let Some(expected_post_state) = &case.post_state {
++        for (address, account) in expected_post_state {
++            account.assert_db(*address, provider.tx_ref())?;
++        }
++    }
++    Ok(())
++}
++
+ fn decode_blocks(
+     test_case_blocks: &[crate::models::Block],
+ ) -> Result<Vec<RecoveredBlock<Block>>, Error> {
+-- 
+2.56.0
+

@@ -1,0 +1,33 @@
+Whole-chain fork/fork runner, scoring only (eip-bench): RunUpgradeToBenchFork schedules BenchFork at the pre-state's
+epoch before calling UpgradeToBenchFork. Without it BENCHFORK_FORK_EPOCH stayed at FAR_FUTURE_EPOCH (utils.SetConfig), so an
+upgrade that gates its BenchFork-only conversion on the fork being active (params.BenchForkActive, as docs/benchfork.md
+prescribes) could never pass, while on a chain the upgrade always runs at the fork epoch (REVIEW-medium-cross.md F2).
+Applied by the CL scorer to the base's testing/spectest (eip_bench.plugins.components.cl_overlay) for tasks whose Prysm
+base has spectest-wholechain; not part of any task base.
+
+diff --git a/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+index 9b53d04..2166868 100644
+--- a/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
++++ b/testing/spectest/shared/benchfork/fork/upgrade_to_benchfork.go
+@@ -6,6 +6,8 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/benchfork"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
++	coreTime "github.com/OffchainLabs/prysm/v7/beacon-chain/core/time"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+@@ -25,6 +27,12 @@ func RunUpgradeToBenchFork(t *testing.T, config string) {
+ 			preStateFile, err := util.BazelFileBytes(path.Join(folderPath, "pre.ssz_snappy"))
+ 			require.NoError(t, err)
+ 			preState := utils.DecodeSnappyState(t, preStateFile)
++			// The upgrade happens at the start of the fork epoch (pyspec upgrade_to_benchfork: fork.epoch =
++			// get_current_epoch(pre)): BenchFork is scheduled at the pre-state's epoch, as on a chain that upgrades there.
++			params.SetupTestConfigCleanup(t)
++			cfg := params.BeaconConfig().Copy()
++			cfg.BenchForkEpoch = coreTime.CurrentEpoch(preState)
++			params.OverrideBeaconConfig(cfg)
+ 			postState, err := benchfork.UpgradeToBenchFork(preState)
+ 			require.NoError(t, err)
+ 

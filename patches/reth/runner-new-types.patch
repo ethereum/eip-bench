@@ -1,0 +1,60 @@
+From 1c4ec2f3b3e892b334edd0e90058d10e5c037443 Mon Sep 17 00:00:00 2001
+From: eip-bench <eip-bench@localhost>
+Date: Sat, 28 Nov 2026 16:00:00 +0100
+Subject: [PATCH] Fixture runner: blocks with header fields an EIP adds
+
+The genesis header comes from the fixture's RLP genesis block, decoded with
+the client's own block type, when the fixture model's fields do not give the
+fixture's genesis hash; the model's header literal takes a default for a new
+field.
+---
+ testing/ef-tests/src/cases/blockchain_test.rs | 18 ++++++++++++++++--
+ testing/ef-tests/src/models.rs                |  3 +++
+ 2 files changed, 19 insertions(+), 2 deletions(-)
+
+diff --git a/testing/ef-tests/src/cases/blockchain_test.rs b/testing/ef-tests/src/cases/blockchain_test.rs
+index d0d171c..07bcab5 100644
+--- a/testing/ef-tests/src/cases/blockchain_test.rs
++++ b/testing/ef-tests/src/cases/blockchain_test.rs
+@@ -381,8 +381,22 @@ pub fn run_strict(case: &BlockchainTest) -> Result<(), Error> {
+     let factory = create_test_provider_factory(chain_spec.clone());
+     let provider = factory.database_provider_rw().unwrap();
+ 
+-    let genesis_sealed: reth_primitives_traits::SealedHeader = case.genesis_block_header.clone().into();
+-    let computed_genesis_hash = genesis_sealed.header().hash_slow();
++    let mut genesis_sealed: reth_primitives_traits::SealedHeader = case.genesis_block_header.clone().into();
++    let mut computed_genesis_hash = genesis_sealed.header().hash_slow();
++    // eip-bench: a genesis header field this fixture model does not know (one an EIP adds) is only in
++    // the fixture's RLP genesis block. Then the genesis header is that block decoded with the client's
++    // own block type, as every test block is, and its re-encoded hash must still equal the fixture's.
++    if computed_genesis_hash != case.genesis_block_header.hash &&
++        let Some(rlp) = &case.genesis_rlp &&
++        let Ok(decoded) = SealedBlock::<Block>::decode(&mut rlp.as_ref())
++    {
++        let header = decoded.into_sealed_header().unseal();
++        let hash = header.hash_slow();
++        if hash == case.genesis_block_header.hash {
++            genesis_sealed = reth_primitives_traits::SealedHeader::new(header, hash);
++            computed_genesis_hash = hash;
++        }
++    }
+     if computed_genesis_hash != case.genesis_block_header.hash {
+         return Err(Error::block_failed(
+             0,
+diff --git a/testing/ef-tests/src/models.rs b/testing/ef-tests/src/models.rs
+index c2aa88a..e0b3ef4 100644
+--- a/testing/ef-tests/src/models.rs
++++ b/testing/ef-tests/src/models.rs
+@@ -121,6 +121,9 @@ impl From<Header> for SealedHeader {
+             requests_hash: value.requests_hash,
+             block_access_list_hash: value.block_access_list_hash,
+             slot_number: value.slot_number.map(|v| v.to::<u64>()),
++            // eip-bench: a field an EIP adds to the header keeps its default here (run_strict then
++            // takes the genesis from the fixture's RLP genesis block).
++            ..Default::default()
+         };
+         Self::new(header, value.hash)
+     }
+-- 
+2.56.0
+

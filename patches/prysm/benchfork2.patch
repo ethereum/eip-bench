@@ -1,0 +1,366 @@
+diff --git a/beacon-chain/core/benchfork/upgrade.go b/beacon-chain/core/benchfork/upgrade.go
+index a6de3b806..669484885 100644
+--- a/beacon-chain/core/benchfork/upgrade.go
++++ b/beacon-chain/core/benchfork/upgrade.go
+@@ -41,3 +41,19 @@ func UpgradeToBenchFork(beaconState state.BeaconState) (state.BeaconState, error
+ 	}
+ 	return post, nil
+ }
++
++// UpgradeToBenchFork2 upgrades a BenchFork state to a BenchFork2 state (schema-compatible with Gloas).
++func UpgradeToBenchFork2(beaconState state.BeaconState) (state.BeaconState, error) {
++	if beaconState.Version() != version.Gloas {
++		return nil, errors.Errorf("cannot upgrade a %s state to BenchFork2, expected gloas", version.String(beaconState.Version()))
++	}
++	post := beaconState.Copy()
++	if err := post.SetFork(&ethpb.Fork{
++		PreviousVersion: beaconState.Fork().CurrentVersion,
++		CurrentVersion:  params.BeaconConfig().BenchFork2Version,
++		Epoch:           time.CurrentEpoch(beaconState),
++	}); err != nil {
++		return nil, errors.Wrap(err, "could not set fork")
++	}
++	return post, nil
++}
+diff --git a/beacon-chain/core/transition/transition.go b/beacon-chain/core/transition/transition.go
+index bcfb69b83..13f791209 100644
+--- a/beacon-chain/core/transition/transition.go
++++ b/beacon-chain/core/transition/transition.go
+@@ -455,6 +455,14 @@ func UpgradeState(ctx context.Context, state state.BeaconState) (state.BeaconSta
+ 		}
+ 		upgraded = true
+ 	}
++	if time.CanUpgradeTo(slot, cfg.BenchFork2Epoch) {
++		state, err = benchfork.UpgradeToBenchFork2(state)
++		if err != nil {
++			tracing.AnnotateError(span, err)
++			return nil, fmt.Errorf("upgrade state to BenchFork2: %w", err)
++		}
++		upgraded = true
++	}
+ 
+ 	if upgraded {
+ 		log.WithField("version", version.String(state.Version())).Info("Upgraded state to")
+diff --git a/beacon-chain/p2p/types/object_mapping.go b/beacon-chain/p2p/types/object_mapping.go
+index 651d59350..96b0f81a0 100644
+--- a/beacon-chain/p2p/types/object_mapping.go
++++ b/beacon-chain/p2p/types/object_mapping.go
+@@ -99,6 +99,11 @@ func InitializeDataMaps() {
+ 				&ethpb.SignedBeaconBlockGloas{Block: &ethpb.BeaconBlockGloas{Body: &ethpb.BeaconBlockBodyGloas{}}},
+ 			)
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (interfaces.ReadOnlySignedBeaconBlock, error) {
++			return blocks.NewSignedBeaconBlock(
++				&ethpb.SignedBeaconBlockGloas{Block: &ethpb.BeaconBlockGloas{Body: &ethpb.BeaconBlockBodyGloas{}}},
++			)
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.ReadOnlySignedBeaconBlock, error) {
+ 			return blocks.NewSignedBeaconBlock(
+ 				&ethpb.SignedBeaconBlockHeze{Block: &ethpb.BeaconBlockHeze{Body: &ethpb.BeaconBlockBodyHeze{}}},
+@@ -136,6 +141,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (metadata.Metadata, error) {
+ 			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (metadata.Metadata, error) {
++			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (metadata.Metadata, error) {
+ 			return wrapper.WrappedMetadataV2(&ethpb.MetaDataV2{}), nil
+ 		},
+@@ -171,6 +179,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.Att, error) {
+ 			return &ethpb.SingleAttestation{}, nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (ethpb.Att, error) {
++			return &ethpb.SingleAttestation{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.Att, error) {
+ 			return &ethpb.SingleAttestation{}, nil
+ 		},
+@@ -206,6 +217,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.SignedAggregateAttAndProof, error) {
+ 			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (ethpb.SignedAggregateAttAndProof, error) {
++			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.SignedAggregateAttAndProof, error) {
+ 			return &ethpb.SignedAggregateAttestationAndProofGloas{}, nil
+ 		},
+@@ -241,6 +255,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ethpb.AttSlashing, error) {
+ 			return &ethpb.AttesterSlashingElectra{}, nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (ethpb.AttSlashing, error) {
++			return &ethpb.AttesterSlashingElectra{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ethpb.AttSlashing, error) {
+ 			return &ethpb.AttesterSlashingElectra{}, nil
+ 		},
+@@ -273,6 +290,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (interfaces.LightClientOptimisticUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (interfaces.LightClientOptimisticUpdate, error) {
++			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.LightClientOptimisticUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyOptimisticUpdateDeneb(), nil
+ 		},
+@@ -305,6 +325,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (interfaces.LightClientFinalityUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (interfaces.LightClientFinalityUpdate, error) {
++			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (interfaces.LightClientFinalityUpdate, error) {
+ 			return lightclientConsensusTypes.NewEmptyFinalityUpdateElectra(), nil
+ 		},
+@@ -321,6 +344,9 @@ func InitializeDataMaps() {
+ 		bytesutil.ToBytes4(params.BeaconConfig().BenchForkVersion): func() (ssz.Unmarshaler, error) {
+ 			return &ethpb.DataColumnSidecarGloas{}, nil
+ 		},
++		bytesutil.ToBytes4(params.BeaconConfig().BenchFork2Version): func() (ssz.Unmarshaler, error) {
++			return &ethpb.DataColumnSidecarGloas{}, nil
++		},
+ 		bytesutil.ToBytes4(params.BeaconConfig().HezeForkVersion): func() (ssz.Unmarshaler, error) {
+ 			return &ethpb.DataColumnSidecarGloas{}, nil
+ 		},
+diff --git a/beacon-chain/rpc/eth/config/handlers_test.go b/beacon-chain/rpc/eth/config/handlers_test.go
+index 49782d557..4314d8448 100644
+--- a/beacon-chain/rpc/eth/config/handlers_test.go
++++ b/beacon-chain/rpc/eth/config/handlers_test.go
+@@ -91,6 +91,8 @@ func TestGetSpec(t *testing.T) {
+ 	config.HezeForkEpoch = 133
+ 	config.BenchForkVersion = []byte("BenchForkVersion")
+ 	config.BenchForkEpoch = 134
++	config.BenchFork2Version = []byte("BenchFork2Version")
++	config.BenchFork2Epoch = 135
+ 	config.MinBuilderWithdrawabilityDelay = 111
+ 	config.MaxBuildersPerWithdrawalsSweep = 112
+ 	config.MaxBuilderDepositRequestsPerPayload = 113
+@@ -250,7 +252,7 @@ func TestGetSpec(t *testing.T) {
+ 	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), &resp))
+ 	data, ok := resp.Data.(map[string]any)
+ 	require.Equal(t, true, ok)
+-	assert.Equal(t, 228, len(data))
++	assert.Equal(t, 230, len(data))
+ 	for k, v := range data {
+ 		t.Run(k, func(t *testing.T) {
+ 			switch k {
+@@ -342,6 +344,10 @@ func TestGetSpec(t *testing.T) {
+ 				assert.Equal(t, "0x"+hex.EncodeToString([]byte("BenchForkVersion")), v)
+ 			case "BENCHFORK_FORK_EPOCH":
+ 				assert.Equal(t, "134", v)
++			case "BENCHFORK2_FORK_VERSION":
++				assert.Equal(t, "0x"+hex.EncodeToString([]byte("BenchFork2Version")), v)
++			case "BENCHFORK2_FORK_EPOCH":
++				assert.Equal(t, "135", v)
+ 			case "INCLUSION_LIST_DUE_BPS":
+ 				assert.Equal(t, "110", v)
+ 			case "MAX_REQUEST_INCLUSION_LIST":
+diff --git a/config/params/config.go b/config/params/config.go
+index 960317311..634d04caf 100644
+--- a/config/params/config.go
++++ b/config/params/config.go
+@@ -218,8 +218,10 @@ type BeaconChainConfig struct {
+ 	HezeForkVersion      []byte           `yaml:"HEZE_FORK_VERSION" spec:"true"`      // HezeForkVersion is used to represent the fork version for heze.
+ 	HezeForkEpoch        primitives.Epoch `yaml:"HEZE_FORK_EPOCH" spec:"true"`        // HezeForkEpoch is used to represent the assigned fork epoch for heze.
+ 	// BenchForkVersion/Epoch: benchmark-only fork after Gloas, schema-compatible with Gloas (see docs/benchfork.md).
+-	BenchForkVersion []byte           `yaml:"BENCHFORK_FORK_VERSION" spec:"true"` // BenchForkVersion is used to represent the fork version for benchfork.
+-	BenchForkEpoch   primitives.Epoch `yaml:"BENCHFORK_FORK_EPOCH" spec:"true"`   // BenchForkEpoch is used to represent the assigned fork epoch for benchfork.
++	BenchForkVersion  []byte           `yaml:"BENCHFORK_FORK_VERSION" spec:"true"`  // BenchForkVersion is used to represent the fork version for benchfork.
++	BenchForkEpoch    primitives.Epoch `yaml:"BENCHFORK_FORK_EPOCH" spec:"true"`    // BenchForkEpoch is used to represent the assigned fork epoch for benchfork.
++	BenchFork2Version []byte           `yaml:"BENCHFORK2_FORK_VERSION" spec:"true"` // BenchFork2Version is used to represent the fork version for benchfork2.
++	BenchFork2Epoch   primitives.Epoch `yaml:"BENCHFORK2_FORK_EPOCH" spec:"true"`   // BenchFork2Epoch is used to represent the assigned fork epoch for benchfork2.
+ 
+ 	ForkVersionSchedule map[[fieldparams.VersionLength]byte]primitives.Epoch // Schedule of fork epochs by version.
+ 	ForkVersionNames    map[[fieldparams.VersionLength]byte]string           // Human-readable names of fork versions.
+@@ -702,6 +704,7 @@ func initForkSchedule(b *BeaconChainConfig) *NetworkSchedule {
+ 		// BenchFork keeps the Gloas types, so its schedule entry carries version.Gloas. It is listed last: when it shares an
+ 		// epoch with Gloas (tests that start at genesis) the stable merge sort keeps it after Gloas, so it wins the lookup.
+ 		{Epoch: b.BenchForkEpoch, isFork: true, ForkVersion: to4(b.BenchForkVersion), VersionEnum: version.Gloas},
++		{Epoch: b.BenchFork2Epoch, isFork: true, ForkVersion: to4(b.BenchFork2Version), VersionEnum: version.Gloas},
+ 	})
+ }
+ 
+@@ -729,6 +732,7 @@ func configForkSchedule(b *BeaconChainConfig) map[[fieldparams.VersionLength]byt
+ 	fvs[bytesutil.ToBytes4(b.GloasForkVersion)] = b.GloasForkEpoch
+ 	fvs[bytesutil.ToBytes4(b.HezeForkVersion)] = b.HezeForkEpoch
+ 	fvs[bytesutil.ToBytes4(b.BenchForkVersion)] = b.BenchForkEpoch
++	fvs[bytesutil.ToBytes4(b.BenchFork2Version)] = b.BenchFork2Epoch
+ 	return fvs
+ }
+ 
+@@ -755,7 +759,8 @@ func ConfigForkVersions(b *BeaconChainConfig) map[[fieldparams.VersionLength]byt
+ 		bytesutil.ToBytes4(b.GloasForkVersion):     version.Gloas,
+ 		bytesutil.ToBytes4(b.HezeForkVersion):      version.Heze,
+ 		// BenchFork is schema-compatible with Gloas: same SSZ types, same version.Gloas.
+-		bytesutil.ToBytes4(b.BenchForkVersion): version.Gloas,
++		bytesutil.ToBytes4(b.BenchForkVersion):  version.Gloas,
++		bytesutil.ToBytes4(b.BenchFork2Version): version.Gloas,
+ 	}
+ }
+ 
+@@ -851,6 +856,14 @@ func BenchForkActive(epoch primitives.Epoch) bool {
+ 	return epoch >= BeaconConfig().BenchForkEpoch
+ }
+ 
++func BenchFork2Enabled() bool {
++	return BeaconConfig().BenchFork2Epoch < math.MaxUint64
++}
++
++func BenchFork2Active(epoch primitives.Epoch) bool {
++	return epoch >= BeaconConfig().BenchFork2Epoch
++}
++
+ // WithinDAPeriod checks if the block epoch is within the data availability retention period.
+ func WithinDAPeriod(block, current primitives.Epoch) bool {
+ 	if block >= BeaconConfig().FuluForkEpoch {
+diff --git a/config/params/loader.go b/config/params/loader.go
+index 185390be1..86187f84b 100644
+--- a/config/params/loader.go
++++ b/config/params/loader.go
+@@ -277,6 +277,8 @@ func ConfigToYaml(cfg *BeaconChainConfig) []byte {
+ 		fmt.Sprintf("HEZE_FORK_EPOCH: %d", cfg.HezeForkEpoch),
+ 		fmt.Sprintf("BENCHFORK_FORK_VERSION: %#x", cfg.BenchForkVersion),
+ 		fmt.Sprintf("BENCHFORK_FORK_EPOCH: %d", cfg.BenchForkEpoch),
++		fmt.Sprintf("BENCHFORK2_FORK_VERSION: %#x", cfg.BenchFork2Version),
++		fmt.Sprintf("BENCHFORK2_FORK_EPOCH: %d", cfg.BenchFork2Epoch),
+ 		fmt.Sprintf("EPOCHS_PER_SUBNET_SUBSCRIPTION: %d", cfg.EpochsPerSubnetSubscription),
+ 		fmt.Sprintf("ATTESTATION_SUBNET_EXTRA_BITS: %d", cfg.AttestationSubnetExtraBits),
+ 		fmt.Sprintf("ATTESTATION_SUBNET_PREFIX_BITS: %d", cfg.AttestationSubnetPrefixBits),
+diff --git a/config/params/mainnet_config.go b/config/params/mainnet_config.go
+index a692889e2..db40010b3 100644
+--- a/config/params/mainnet_config.go
++++ b/config/params/mainnet_config.go
+@@ -36,7 +36,8 @@ const (
+ 	mainnetGloasForkEpoch = math.MaxUint64
+ 	// Heze Fork Epoch for mainnet config
+ 	mainnetHezeForkEpoch   = math.MaxUint64
+-	mainnetBenchForkEpoch = math.MaxUint64
++	mainnetBenchForkEpoch  = math.MaxUint64
++	mainnetBenchFork2Epoch = math.MaxUint64
+ )
+ 
+ var mainnetNetworkConfig = &NetworkConfig{
+@@ -262,6 +263,8 @@ var mainnetBeaconConfig = &BeaconChainConfig{
+ 	HezeForkEpoch:        mainnetHezeForkEpoch,
+ 	BenchForkVersion:    []byte{9, 0, 0, 0},
+ 	BenchForkEpoch:      mainnetBenchForkEpoch,
++	BenchFork2Version:   []byte{10, 0, 0, 0},
++	BenchFork2Epoch:     mainnetBenchFork2Epoch,
+ 
+ 	// New values introduced in Altair hard fork 1.
+ 	// Participation flag indices.
+@@ -448,6 +451,7 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.GloasForkVersion = make([]byte, fieldparams.VersionLength)
+ 	c.HezeForkVersion = make([]byte, fieldparams.VersionLength)
+ 	c.BenchForkVersion = make([]byte, fieldparams.VersionLength)
++	c.BenchFork2Version = make([]byte, fieldparams.VersionLength)
+ 
+ 	c.GenesisForkVersion[fieldparams.VersionLength-1] = b
+ 	c.AltairForkVersion[fieldparams.VersionLength-1] = b
+@@ -459,6 +463,7 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.GloasForkVersion[fieldparams.VersionLength-1] = b
+ 	c.HezeForkVersion[fieldparams.VersionLength-1] = b
+ 	c.BenchForkVersion[fieldparams.VersionLength-1] = b
++	c.BenchFork2Version[fieldparams.VersionLength-1] = b
+ 
+ 	c.GenesisForkVersion[0] = 0
+ 	c.AltairForkVersion[0] = 1
+@@ -470,4 +475,5 @@ func FillTestVersions(c *BeaconChainConfig, b byte) {
+ 	c.GloasForkVersion[0] = 7
+ 	c.HezeForkVersion[0] = 8
+ 	c.BenchForkVersion[0] = 9
++	c.BenchFork2Version[0] = 10
+ }
+diff --git a/config/params/minimal_config.go b/config/params/minimal_config.go
+index 3a2453a3d..511ea66a5 100644
+--- a/config/params/minimal_config.go
++++ b/config/params/minimal_config.go
+@@ -114,6 +114,8 @@ func MinimalSpecConfig() *BeaconChainConfig {
+ 	minimalConfig.HezeForkEpoch = minimalConfig.FarFutureEpoch
+ 	minimalConfig.BenchForkVersion = []byte{9, 0, 0, 1}
+ 	minimalConfig.BenchForkEpoch = minimalConfig.FarFutureEpoch
++	minimalConfig.BenchFork2Version = []byte{10, 0, 0, 1}
++	minimalConfig.BenchFork2Epoch = minimalConfig.FarFutureEpoch
+ 
+ 	minimalConfig.SyncCommitteeSize = 32
+ 	minimalConfig.InactivityScoreBias = 4
+diff --git a/config/params/testdata/e2e_config.yaml b/config/params/testdata/e2e_config.yaml
+index 6844ba17e..a26a46189 100644
+--- a/config/params/testdata/e2e_config.yaml
++++ b/config/params/testdata/e2e_config.yaml
+@@ -56,6 +56,7 @@ GLOAS_FORK_VERSION: 0x070000fd
+ HEZE_FORK_VERSION: 0x080000fd
+ # BenchFork (benchmark-only)
+ BENCHFORK_FORK_VERSION: 0x090000fd
++BENCHFORK2_FORK_VERSION: 0x0a0000fd
+ 
+ 
+ # Time parameters
+diff --git a/config/params/testnet_e2e_config.go b/config/params/testnet_e2e_config.go
+index 0059dbcee..78bc64792 100644
+--- a/config/params/testnet_e2e_config.go
++++ b/config/params/testnet_e2e_config.go
+@@ -73,6 +73,7 @@ func E2EMainnetTestConfig() *BeaconChainConfig {
+ 	e2eConfig.GloasForkVersion = []byte{7, 0, 0, 254}
+ 	e2eConfig.HezeForkVersion = []byte{8, 0, 0, 254}
+ 	e2eConfig.BenchForkVersion = []byte{9, 0, 0, 254}
++	e2eConfig.BenchFork2Version = []byte{10, 0, 0, 254}
+ 
+ 	// Deneb changes.
+ 	e2eConfig.MinPerEpochChurnLimit = 2
+diff --git a/config/params/testnet_holesky_config.go b/config/params/testnet_holesky_config.go
+index 5d7e25375..0115571fa 100644
+--- a/config/params/testnet_holesky_config.go
++++ b/config/params/testnet_holesky_config.go
+@@ -44,6 +44,7 @@ func HoleskyConfig() *BeaconChainConfig {
+ 	cfg.GloasForkVersion = []byte{0x08, 0x1, 0x70, 0x0}
+ 	cfg.HezeForkVersion = []byte{0x09, 0x1, 0x70, 0x0}
+ 	cfg.BenchForkVersion = []byte{0x0a, 0x1, 0x70, 0x0} // benchmark-only fork, unscheduled
++	cfg.BenchFork2Version = []byte{0x0b, 0x1, 0x70, 0x0} // benchmark-only fork2, unscheduled
+ 	cfg.TerminalTotalDifficulty = "0"
+ 	cfg.DepositContractAddress = "0x4242424242424242424242424242424242424242"
+ 	cfg.EjectionBalance = 28000000000
+diff --git a/config/params/testnet_hoodi_config.go b/config/params/testnet_hoodi_config.go
+index fe023c988..dc331de13 100644
+--- a/config/params/testnet_hoodi_config.go
++++ b/config/params/testnet_hoodi_config.go
+@@ -49,6 +49,7 @@ func HoodiConfig() *BeaconChainConfig {
+ 	cfg.GloasForkVersion = []byte{0x80, 0x00, 0x09, 0x10}
+ 	cfg.HezeForkVersion = []byte{0x90, 0x00, 0x09, 0x10}
+ 	cfg.BenchForkVersion = []byte{0xa0, 0x00, 0x09, 0x10} // benchmark-only fork, unscheduled
++	cfg.BenchFork2Version = []byte{0xb0, 0x00, 0x09, 0x10} // benchmark-only fork2, unscheduled
+ 	cfg.TerminalTotalDifficulty = "0"
+ 	cfg.DepositContractAddress = "0x00000000219ab540356cBB839Cbe05303d7705Fa"
+ 	cfg.BlobSchedule = []BlobScheduleEntry{
+diff --git a/config/params/testnet_sepolia_config.go b/config/params/testnet_sepolia_config.go
+index a346433b2..3332e4033 100644
+--- a/config/params/testnet_sepolia_config.go
++++ b/config/params/testnet_sepolia_config.go
+@@ -50,6 +50,7 @@ func SepoliaConfig() *BeaconChainConfig {
+ 	cfg.GloasForkVersion = []byte{0x90, 0x00, 0x00, 0x76}
+ 	cfg.HezeForkVersion = []byte{0x90, 0x00, 0x00, 0x77}
+ 	cfg.BenchForkVersion = []byte{0x90, 0x00, 0x00, 0x78} // benchmark-only fork, unscheduled
++	cfg.BenchFork2Version = []byte{0x90, 0x00, 0x00, 0x79} // benchmark-only fork2, unscheduled
+ 	cfg.TerminalTotalDifficulty = "17000000000000000"
+ 	cfg.DepositContractAddress = "0x7f02C3E3c98b133055B8B348B2Ac625669Ed295D"
+ 	cfg.DefaultBuilderGasLimit = uint64(60000000)
+diff --git a/encoding/ssz/detect/configfork.go b/encoding/ssz/detect/configfork.go
+index 6af82965c..031b77490 100644
+--- a/encoding/ssz/detect/configfork.go
++++ b/encoding/ssz/detect/configfork.go
+@@ -92,8 +92,8 @@ func FromForkVersion(cv [fieldparams.VersionLength]byte) (*VersionedUnmarshaler,
+ 		fork = version.Gloas
+ 	case bytesutil.ToBytes4(cfg.HezeForkVersion):
+ 		fork = version.Heze
+-	case bytesutil.ToBytes4(cfg.BenchForkVersion):
+-		// BenchFork is schema-compatible with Gloas.
++	case bytesutil.ToBytes4(cfg.BenchForkVersion), bytesutil.ToBytes4(cfg.BenchFork2Version):
++		// BenchFork / BenchFork2 are schema-compatible with Gloas.
+ 		fork = version.Gloas
+ 	default:
+ 		return nil, errors.Wrapf(ErrForkNotFound, "version=%#x", cv)

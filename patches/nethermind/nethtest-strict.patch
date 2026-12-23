@@ -1,0 +1,94 @@
+eip-bench scoring harness for nethtest / Ethereum.Test.Base (apply after benchfork.patch; protected path, never agent-editable): (1) a blockchain test fails when any expected-invalid block was processed, even if a later valid sibling became the head; (2) state tests always build the transaction from txbytes (the candidate's decoder), and an expected-invalid transaction the client cannot decode counts as rejected.
+
+diff --git a/src/Nethermind/Ethereum.Test.Base/BlockchainTestBase.cs b/src/Nethermind/Ethereum.Test.Base/BlockchainTestBase.cs
+index 474b198efad06f0e01f0022199491035baa97b61..152fbc4188b895fa485c243f97daf42b5f7f0b2b 100644
+--- a/src/Nethermind/Ethereum.Test.Base/BlockchainTestBase.cs
++++ b/src/Nethermind/Ethereum.Test.Base/BlockchainTestBase.cs
+@@ -260,6 +260,7 @@ public abstract class BlockchainTestBase
+             }
+ 
+             List<string> engineWitnessDifferences = [];
++            List<Block> expectedInvalidBlocks = [];
+             if (test.Blocks is not null)
+             {
+                 // blockchain test — capture async block processing errors via event
+@@ -268,7 +269,7 @@ public abstract class BlockchainTestBase
+                     if (args.ProcessingResult != ProcessingResult.Success)
+                         asyncBlockError = args.Message ?? args.Exception?.Message;
+                 };
+-                Result<BlockHeader> suggestResult = SuggestBlocks(test, failOnInvalidRlp, blockValidator, blockTree, parentHeader);
++                Result<BlockHeader> suggestResult = SuggestBlocks(test, failOnInvalidRlp, blockValidator, blockTree, parentHeader, expectedInvalidBlocks);
+                 parentHeader = suggestResult.Data!;
+                 lastValidationError = suggestResult.Error;
+             }
+@@ -316,6 +317,25 @@ public abstract class BlockchainTestBase
+             // zkEVM witness assertions. Engine-path diffs were gathered while driving
+             // engine_newPayloadWithWitnessV*; the RLP path regenerates the witness post-hoc here.
+             differences.AddRange(engineWitnessDifferences);
++
++            // eip-bench strict mode: every expected-invalid block must have been rejected. Without this, a block that
++            // should be invalid but is accepted goes unnoticed when a later valid sibling becomes the head.
++            foreach (Block invalid in expectedInvalidBlocks)
++            {
++                bool accepted;
++                try
++                {
++                    accepted = invalid.Hash is not null && blockTree.WasProcessed(invalid.Number, invalid.Hash);
++                }
++                catch (InvalidOperationException)
++                {
++                    accepted = false; // never inserted: rejected before reaching the block tree
++                }
++                if (accepted)
++                {
++                    differences.Add($"EXPECTED-INVALID block {invalid.Number} ({invalid.Hash}) was accepted");
++                }
++            }
+             if (test.Blocks is not null && HasAnyExecutionWitness(test))
+             {
+                 IWitnessGeneratingBlockProcessingEnvFactory witnessFactory =
+@@ -357,7 +377,7 @@ public abstract class BlockchainTestBase
+     /// block was rejected, the rejection message in <see cref="Result{TData}.Error"/> (the header
+     /// is still populated — rejection of an expected-invalid block does not fail the test).
+     /// </returns>
+-    private static Result<BlockHeader> SuggestBlocks(BlockchainTest test, bool failOnInvalidRlp, IBlockValidator blockValidator, IBlockTree blockTree, BlockHeader parentHeader)
++    private static Result<BlockHeader> SuggestBlocks(BlockchainTest test, bool failOnInvalidRlp, IBlockValidator blockValidator, IBlockTree blockTree, BlockHeader parentHeader, List<Block> expectedInvalidBlocks)
+     {
+         string? lastBlockError = null;
+         List<(Block Block, string ExpectedException)> correctRlp = DecodeRlps(test, failOnInvalidRlp);
+@@ -372,6 +392,7 @@ public abstract class BlockchainTestBase
+             Assert.That(correctRlp[i].Block.Hash, Is.Not.Null, $"null hash in {test.Name} block {i}");
+ 
+             bool expectsException = correctRlp[i].ExpectedException is not null;
++            if (expectsException) expectedInvalidBlocks.Add(correctRlp[i].Block);
+             // Validate block structure first (mimics SyncServer validation). Pre-validation is
+             // not authoritative for invalid-block fixtures: many EEST exceptions (state root,
+             // BAL hash, BAL gas-limit floor, etc.) are only detectable post-execution. So an
+diff --git a/src/Nethermind/Ethereum.Test.Base/JsonToEthereumTest.cs b/src/Nethermind/Ethereum.Test.Base/JsonToEthereumTest.cs
+index 49d7319531af143f862970ef49a2ddd3957909e4..ce509836d9988b6d229630da42cb0d5e23695fc0 100644
+--- a/src/Nethermind/Ethereum.Test.Base/JsonToEthereumTest.cs
++++ b/src/Nethermind/Ethereum.Test.Base/JsonToEthereumTest.cs
+@@ -142,7 +142,9 @@ namespace Ethereum.Test.Base
+ 
+             // Invalid-tx state tests carry the actual signed tx in txbytes; the template below is
+             // re-signed pre-EIP-155, which cannot reproduce signature-level invalidity (e.g. INVALID_CHAINID).
+-            if (postStateJson.ExpectException is not null && postStateJson.Txbytes is not null)
++            // eip-bench: always prefer txbytes, so a transaction type the harness does not know (a task's new type)
++            // is decoded by the candidate's own decoder instead of being rebuilt from JSON fields as an older type.
++            if (postStateJson.Txbytes is not null)
+             {
+                 try
+                 {
+@@ -150,6 +152,12 @@ namespace Ethereum.Test.Base
+                     decoded.SenderAddress = privateKey?.Address ?? new EthereumEcdsa(chainId).RecoverAddress(decoded);
+                     return decoded;
+                 }
++                catch (Exception) when (postStateJson.ExpectException is not null)
++                {
++                    // eip-bench: the client cannot decode the transaction (e.g. a type it does not support), so it
++                    // would reject it: fall back to an intentionally invalid template (unsigned, zero sender).
++                    privateKey = null;
++                }
+                 catch (RlpException)
+                 {
+                     // Undecodable txbytes: fall back to the template; non-signature invalidity

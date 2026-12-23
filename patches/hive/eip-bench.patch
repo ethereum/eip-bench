@@ -1,0 +1,61 @@
+eip-bench changes to Hive: map HIVE_BENCHFORK_TIMESTAMP / HIVE_BENCHFORK2_TIMESTAMP to geth's benchForkTime / benchFork2Time, HIVE_EIPBENCH_CLIENT_MEMORY caps client container memory (resource tests), and the base images of the hiveproxy image (built at every dev-server start) are pinned by digest. Apply to ethereum/hive e1ad81006c63555915e05a121df3e68953fa9138.
+
+diff --git a/clients/go-ethereum/mapper.jq b/clients/go-ethereum/mapper.jq
+index a70981566cad0f84ddaef03d503d3eb19d0636c1..968c9abec724acd24987f658941e21eecbb81766 100644
+--- a/clients/go-ethereum/mapper.jq
++++ b/clients/go-ethereum/mapper.jq
+@@ -59,6 +59,8 @@ def to_bool:
+     "pragueTime": env.HIVE_PRAGUE_TIMESTAMP|to_int,
+     "osakaTime": env.HIVE_OSAKA_TIMESTAMP|to_int,
+     "amsterdamTime": env.HIVE_AMSTERDAM_TIMESTAMP|to_int,
++    "benchForkTime": env.HIVE_BENCHFORK_TIMESTAMP|to_int,
++    "benchFork2Time": env.HIVE_BENCHFORK2_TIMESTAMP|to_int,
+     "bogotaTime": env.HIVE_BOGOTA_TIMESTAMP|to_int,
+     "terminalTotalDifficultyPassed": true,
+     "blobSchedule": {
+diff --git a/hiveproxy/Dockerfile b/hiveproxy/Dockerfile
+index 84343c78ada0d57ac991d8d1a303a2aebc950e64..da7c89c2a8acee81b288298bc40f810b5a96fde2 100644
+--- a/hiveproxy/Dockerfile
++++ b/hiveproxy/Dockerfile
+@@ -1,4 +1,6 @@
+-FROM golang:1-alpine as builder
++# eip-bench: base images pinned by digest (those of eip-bench's src/eip_bench/hive/Dockerfile.cand). Hive builds this
++# image at every dev-server start: a moving tag would change the proxy between rows.
++FROM golang:1.25-alpine@sha256:1ae0735f00daffa3aaf1363a5184c0d2dc55c78e3db4ec70241cdac97bf84b59 as builder
+ ARG GOPROXY="https://proxy.golang.org|direct"
+ ENV GOPROXY=${GOPROXY}
+ RUN apk add --update gcc git musl-dev linux-headers
+@@ -15,7 +17,7 @@ ADD . /source
+ RUN go build -o /bin/hiveproxy ./tool
+ 
+ # Pull the executable into a fresh image.
+-FROM alpine:latest
++FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+ COPY --from=builder /bin/hiveproxy .
+ EXPOSE 8081/tcp
+ ENTRYPOINT ./hiveproxy --addr :8081
+diff --git a/internal/libdocker/container.go b/internal/libdocker/container.go
+index b33156a04ab05f8f822c75ef557fb2a125ffd002..4321bd7b79b1b6dde8c5b5ad2f7b5c0edd28ddb2 100644
+--- a/internal/libdocker/container.go
++++ b/internal/libdocker/container.go
+@@ -12,6 +12,7 @@ import (
+ 	"net"
+ 	"os"
+ 	"path/filepath"
++	"strconv"
+ 	"sync"
+ 	"time"
+ 
+@@ -103,6 +104,12 @@ func (b *ContainerBackend) CreateContainer(ctx context.Context, imageName string
+ 		},
+ 	}
+ 
++	// eip-bench: HIVE_EIPBENCH_CLIENT_MEMORY (bytes) caps client memory, so resource-exhaustion
++	// tests can OOM a candidate node instead of the host. Swap is disabled (same as memory).
++	if mem, err := strconv.ParseInt(os.Getenv("HIVE_EIPBENCH_CLIENT_MEMORY"), 10, 64); err == nil && mem > 0 && opt.Labels[libhive.LabelHiveType] == libhive.ContainerTypeClient {
++		createOpts.HostConfig = &docker.HostConfig{Memory: mem, MemorySwap: mem}
++	}
++
+ 	if opt.Input != nil {
+ 		// Pre-announce that stdin will be attached. The stdin attachment
+ 		// will fail silently if this is not set.

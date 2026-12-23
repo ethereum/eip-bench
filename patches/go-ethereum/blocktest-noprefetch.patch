@@ -1,0 +1,18 @@
+evm blocktest runner without the speculative block prefetcher (NoPrefetch): a fixture's CPU and wall time then
+measure the block processor alone (perf_scale multi-core speedup and DoS budgets). Apply after benchfork.patch.
+
+diff --git a/tests/block_test_util.go b/tests/block_test_util.go
+index 62ee3b3b4..1b7a5e1ef 100644
+--- a/tests/block_test_util.go
++++ b/tests/block_test_util.go
+@@ -160,6 +160,10 @@ func (t *BlockTest) Run(snapshotter bool, scheme string, witness bool, tracer *t
+ 		StateScheme:    scheme,
+ 		Preimages:      true,
+ 		TxLookupLimit:  -1, // disable tx indexing
++		// Execute every block once, by the block processor alone: the
++		// speculative prefetcher would re-execute its transactions on other
++		// goroutines, skewing the CPU and wall time measured per fixture.
++		NoPrefetch: true,
+ 		VmConfig: vm.Config{
+ 			Tracer: tracer,
+ 		},

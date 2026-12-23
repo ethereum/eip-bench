@@ -1,0 +1,35 @@
+# syntax=docker/dockerfile:1
+# Last stage of the Reth + <cl> agent image (clients.PAIR_AGENT_IMAGES) when <cl> is a Rust client too (Lighthouse).
+# STAGE is Reth's agent image built on <cl>'s agent image (Dockerfile.agent with AGENT_BASE = <cl>'s image), so the
+# image has both toolchains, both cargo homes and both warm builds (Reth's dev profile next to Lighthouse's release
+# profile in the one /opt/cargo-target, so $CARGO_TARGET_DIR is right for either prompt), with Reth's environment.
+# This puts a cargo in front of rustup's that builds the <cl> checkout with <cl>'s setup, as in <cl>'s own agent image
+# (pair-cargo.sh): without it a Lighthouse build would take Reth's toolchain (1.96 instead of the pin's 1.91) and
+# Reth's cargo home, missing its warm build and the crates of its lock. Built by sandbox/reth/build.sh agent with
+# PAIR=<cl>, which reads the PAIR_* values off <cl>'s image.
+ARG STAGE=eipbench/agent-reth-lighthouse:alloy-stage
+FROM ${STAGE}
+ARG PAIR_CHECKOUT PAIR_TOOLCHAIN PAIR_CARGO_HOME PAIR_TARGET_DIR PAIR_INCREMENTAL
+USER root
+COPY pair-cargo.sh /opt/eipbench/bin/cargo
+# after zz-eipbench-toolchains.sh (which puts rustup's cargo first in login shells)
+COPY pair-cargo-profile.sh /etc/profile.d/zz-eipbench-zz-pair-cargo.sh
+RUN set -e; test -n "$PAIR_CHECKOUT" -a -n "$PAIR_TOOLCHAIN" -a -n "$PAIR_CARGO_HOME" -a -n "$PAIR_TARGET_DIR"; \
+    test "$PAIR_CARGO_HOME" != "$CARGO_HOME"; \
+    sed -i -e "s|@CHECKOUT@|$PAIR_CHECKOUT|g" -e "s|@TOOLCHAIN@|$PAIR_TOOLCHAIN|g" -e "s|@CARGO_HOME@|$PAIR_CARGO_HOME|g" \
+      -e "s|@TARGET_DIR@|$PAIR_TARGET_DIR|g" -e "s|@INCREMENTAL@|$PAIR_INCREMENTAL|g" \
+      -e "s|@RETH_CARGO_HOME@|$CARGO_HOME|g" -e "s|@RETH_TARGET_DIR@|$CARGO_TARGET_DIR|g" \
+      -e "s|@RETH_INCREMENTAL@|${CARGO_INCREMENTAL-unset}|g" -e "s|@RETH_JOBS@|${CARGO_BUILD_JOBS-unset}|g" \
+      -e "s|@CARGO@|$(command -v cargo)|g" /opt/eipbench/bin/cargo; \
+    chmod 755 /opt/eipbench/bin/cargo; ! grep -n '@[A-Z_]*@' /opt/eipbench/bin/cargo
+ENV PATH=/opt/eipbench/bin:$PATH
+USER agent
+# each checkout gets its own client's toolchain (cargo --version differs), and both still work offline
+RUN set -e; for c in "$PAIR_CHECKOUT" reth; do mkdir -p /tmp/pc/$c/src; printf 'fn main() {}\n' > /tmp/pc/$c/src/main.rs; \
+      printf '[package]\nname = "pc"\nversion = "0.0.0"\nedition = "2021"\n' > /tmp/pc/$c/Cargo.toml; done; \
+    a="$(cd /tmp/pc/$PAIR_CHECKOUT && cargo --version)"; b="$(cd /tmp/pc/reth && cargo --version)"; \
+    echo "$PAIR_CHECKOUT: $a / reth: $b"; test "$a" != "$b"; \
+    test "$(bash -lc 'command -v cargo')" = /opt/eipbench/bin/cargo; \
+    test "$(cd /tmp/pc/$PAIR_CHECKOUT && bash -lc 'cargo --version')" = "$a"; \
+    for c in "$PAIR_CHECKOUT" reth; do (cd /tmp/pc/$c && CARGO_TARGET_DIR=/tmp/pc/t-$c cargo build -q); done; rm -rf /tmp/pc
+WORKDIR /home/agent

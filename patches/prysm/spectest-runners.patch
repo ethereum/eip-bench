@@ -1,0 +1,2553 @@
+BenchFork spec-test runners for every remaining Gloas handler. Apply after patches/prysm/benchfork.patch.
+
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..201fe27a23ed576bff38f6288bb60b221e695080
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_BuilderPendingPayments(t *testing.T) {
++	epoch_processing.RunBuilderPendingPaymentsTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3e98ab73f064d7c54e8afe4cbc58c7021549db35
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_EffectiveBalanceUpdates(t *testing.T) {
++	epoch_processing.RunEffectiveBalanceUpdatesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bbed162ef49b8889d1796c68e1a45c315439ff0
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_Eth1DataReset(t *testing.T) {
++	epoch_processing.RunEth1DataResetTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f99d7e21c3d9bd059e95177292fec3589abe0c38
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_HistoricalSummariesUpdate(t *testing.T) {
++	epoch_processing.RunHistoricalSummariesUpdateTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__inactivity_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__inactivity_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..28533e96664fb7a292ab11fdac74b085a1b10775
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__inactivity_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_InactivityUpdates(t *testing.T) {
++	epoch_processing.RunInactivityUpdatesTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..04f6600a99e82438c903f222d14c98011586bc96
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_JustificationAndFinalization(t *testing.T) {
++	epoch_processing.RunJustificationAndFinalizationTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..9dac31d54dd9202d28e8362dbb6b05203f44f32e
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_ParticipationFlagUpdates(t *testing.T) {
++	epoch_processing.RunParticipationFlagUpdatesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_consolidations_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_consolidations_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..75a95075c615711913f387bb0fe30db760490229
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_consolidations_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_PendingConsolidations(t *testing.T) {
++	epoch_processing.RunPendingConsolidationsTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..996d742b742430431558966d58058f98c0d7c10f
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_PendingDepositsChurn(t *testing.T) {
++	epoch_processing.RunPendingDepositsChurnTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6fc6aa665238fa02eb112d2a61ff3cbdaea1466a
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__pending_deposits_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_PendingDeposits(t *testing.T) {
++	epoch_processing.RunPendingDepositsTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..0b319f629d2751173cce1087c4b405edf320384a
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_ProposerLookahead(t *testing.T) {
++	epoch_processing.RunProposerLookaheadTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__ptc_window_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__ptc_window_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..8529e03584e1641989ad67371dbbb58fa8b3cdf7
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__ptc_window_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_PTCWindow(t *testing.T) {
++	epoch_processing.RunPTCWindowTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f324763b443d85da116b00b8fb06c032a4e49529
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_RandaoMixesReset(t *testing.T) {
++	epoch_processing.RunRandaoMixesResetTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..dca39137d6098b5486d976a8d0d43d2de9bc7df4
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__registry_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_RegistryUpdates(t *testing.T) {
++	epoch_processing.RunRegistryUpdatesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..dd14bf882b6cb4ea3a272fdabace7d31ff513aa3
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_RewardsAndPenalties(t *testing.T) {
++	epoch_processing.RunRewardsAndPenaltiesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_reset_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..21fc0d93ebf7204f60401a2bd4ed0ef6323b96ab
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_SlashingsReset(t *testing.T) {
++	epoch_processing.RunSlashingsResetTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..284f7a798d18450a0b39083fe14087c55969faef
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__slashings_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_Slashings(t *testing.T) {
++	epoch_processing.RunSlashingsTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..14cc29d89698e559b5000bdfc045c26ae2a41680
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMainnet_BenchFork_EpochProcessing_SyncCommitteeUpdates(t *testing.T) {
++	epoch_processing.RunSyncCommitteeUpdatesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__forkchoice__forkchoice_test.go b/testing/spectest/mainnet/benchfork/benchfork__forkchoice__forkchoice_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbf655e369968ae303ab06c322a48065dff536b6
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__forkchoice__forkchoice_test.go
+@@ -0,0 +1,12 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/forkchoice"
++)
++
++func TestMainnet_BenchFork_Forkchoice(t *testing.T) {
++	forkchoice.RunForFork(t, "mainnet", version.Gloas, "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__light_client__single_merkle_proof_test.go b/testing/spectest/mainnet/benchfork/benchfork__light_client__single_merkle_proof_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..142fb12113d90e869c8a105bff0cb87780ed9e9a
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__light_client__single_merkle_proof_test.go
+@@ -0,0 +1,12 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/light_client"
++)
++
++func TestMainnet_BenchFork_LightClient_SingleMerkleProof(t *testing.T) {
++	light_client.RunLightClientSingleMerkleProofTestsForFork(t, "mainnet", version.Gloas, "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__networking__custody_groups_test.go b/testing/spectest/mainnet/benchfork/benchfork__networking__custody_groups_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..22c8576c1199c2a5840958d34b2b5f98a6234fb0
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__networking__custody_groups_test.go
+@@ -0,0 +1,15 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/fulu/networking"
++)
++
++func TestMainnet_BenchFork_Networking_CustodyGroups(t *testing.T) {
++	networking.RunCustodyGroupsTest(t, "mainnet", "benchfork")
++}
++
++func TestMainnet_BenchFork_Networking_ComputeCustodyColumnsForCustodyGroup(t *testing.T) {
++	networking.RunComputeColumnsForCustodyGroupTest(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__attestation_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__attestation_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ab1c922aa22cea85628bf1b7e089fbfbd23b76c
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__attestation_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_Attestation(t *testing.T) {
++	operations.RunAttestationTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__attester_slashing_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__attester_slashing_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..43453aa40fd251c41df0113b6a1fbf40778ff825
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__attester_slashing_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_AttesterSlashing(t *testing.T) {
++	operations.RunAttesterSlashingTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__block_header_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__block_header_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c7f4285dd1cc2254ccfb3ff811273f7b151bd6b9
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__block_header_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_BlockHeader(t *testing.T) {
++	operations.RunBlockHeaderTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__bls_to_execution_change_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__bls_to_execution_change_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..181f9d3b65a1cba77d82a527411011aba2cb292b
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__bls_to_execution_change_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_BLSToExecutionChange(t *testing.T) {
++	operations.RunBLSToExecutionChangeTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__builder_deposit_request_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__builder_deposit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f40f16102703151f489aca11a6c8ae3d9fb1d393
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__builder_deposit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_BuilderDepositRequest(t *testing.T) {
++	operations.RunBuilderDepositRequestTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__builder_exit_request_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__builder_exit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b68604aad6be1fd538acf8051b9987d476bff9b6
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__builder_exit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_BuilderExitRequest(t *testing.T) {
++	operations.RunBuilderExitRequestTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__consolidation_request_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__consolidation_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..00f91cb7b9e0acb030ccb0cfc038bebb8361726f
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__consolidation_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_ConsolidationRequest(t *testing.T) {
++	operations.RunConsolidationTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__deposit_request_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__deposit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..92dd7ce02a14734e42ac7c833ff77fd88684c967
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__deposit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_DepositRequests(t *testing.T) {
++	operations.RunDepositRequestsTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__execution_payload_bid_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__execution_payload_bid_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..60396022a6415692ffbf64d3651980c1e2194aa3
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__execution_payload_bid_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_ExecutionPayloadBid(t *testing.T) {
++	operations.RunExecutionPayloadBidTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__parent_execution_payload_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__parent_execution_payload_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..34b2a8682cbba554ae23130b99f92c21d944eb62
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__parent_execution_payload_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_ParentExecutionPayload(t *testing.T) {
++	operations.RunParentExecutionPayloadTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__payload_attestation_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__payload_attestation_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..944e83c3f5581461076fb2baa0f27a567d5dfbc0
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__payload_attestation_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_PayloadAttestation(t *testing.T) {
++	operations.RunPayloadAttestationTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__proposer_slashing_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__proposer_slashing_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f0551a9215e1cd9f65f8fe5e360303ab6ee4a69
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__proposer_slashing_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_ProposerSlashing(t *testing.T) {
++	operations.RunProposerSlashingTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__sync_aggregate_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__sync_aggregate_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d53ac4c778b7dce4a2e5faa55e78042e98d33680
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__sync_aggregate_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_SyncAggregate(t *testing.T) {
++	operations.RunSyncCommitteeTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_churn_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_churn_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..3efab32ea936845b9f2f4ccd4711d00f88ded362
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_churn_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_VoluntaryExitChurn(t *testing.T) {
++	operations.RunVoluntaryExitChurnTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b10ed391366e5326b770a403c4db0a020c5eb1e1
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__voluntary_exit_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_VoluntaryExit(t *testing.T) {
++	operations.RunVoluntaryExitTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawal_request_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawal_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5827b8bee82a6b6d3c3f7874e1b72db84edb9db1
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawal_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_WithdrawalRequest(t *testing.T) {
++	operations.RunWithdrawalRequestTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawals_test.go b/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawals_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..cd27f92f7fa43755127a132f127621133d4e40e2
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__operations__withdrawals_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMainnet_BenchFork_Operations_Withdrawals(t *testing.T) {
++	operations.RunWithdrawalsTestForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__random__random_test.go b/testing/spectest/mainnet/benchfork/benchfork__random__random_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5c50b9fc572040b858865b23c759fb3238a87bae
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__random__random_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMainnet_BenchFork_Random(t *testing.T) {
++	sanity.RunBlockProcessingTestForFork(t, "mainnet", "benchfork", "random/random/pyspec_tests")
++}
+diff --git a/testing/spectest/mainnet/benchfork/benchfork__rewards__rewards_test.go b/testing/spectest/mainnet/benchfork/benchfork__rewards__rewards_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b25153856d4694fa8bfc478c06bb8e20706bc188
+--- /dev/null
++++ b/testing/spectest/mainnet/benchfork/benchfork__rewards__rewards_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/rewards"
++)
++
++func TestMainnet_BenchFork_Rewards(t *testing.T) {
++	rewards.RunPrecomputeRewardsAndPenaltiesTestsForFork(t, "mainnet", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..740995252ec73629875ebcf075e3e9cb7e57b657
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__builder_pending_payments_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_BuilderPendingPayments(t *testing.T) {
++	epoch_processing.RunBuilderPendingPaymentsTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d4811319cafea3db0e5a4bfa0e22454d76b315e
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__effective_balance_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_EffectiveBalanceUpdates(t *testing.T) {
++	epoch_processing.RunEffectiveBalanceUpdatesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..905de12c03294f7e87a67cfc244bb1310ddfb16d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__eth1_data_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_Eth1DataReset(t *testing.T) {
++	epoch_processing.RunEth1DataResetTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..8975ba5b880462981ca449be034ed68ca448a1fb
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__historical_summaries_update_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_HistoricalSummariesUpdate(t *testing.T) {
++	epoch_processing.RunHistoricalSummariesUpdateTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__inactivity_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__inactivity_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..640dfb59d39c2a7687ba3598c47a0b9db423c0a4
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__inactivity_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_InactivityUpdates(t *testing.T) {
++	epoch_processing.RunInactivityUpdatesTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..55880fa6bdd3457a4b431e1b3f6e0f7de2b883db
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__justification_and_finalization_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_JustificationAndFinalization(t *testing.T) {
++	epoch_processing.RunJustificationAndFinalizationTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4b21b5dc2d3c46d512629cd98d154cced5af361d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__participation_flag_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_ParticipationFlagUpdates(t *testing.T) {
++	epoch_processing.RunParticipationFlagUpdatesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_consolidations_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_consolidations_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c4488706b532fd50dbe0b940c496502925bf22c1
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_consolidations_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_PendingConsolidations(t *testing.T) {
++	epoch_processing.RunPendingConsolidationsTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..d066a7462da7f01ac44089cafc9c8d50f16eff11
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_churn_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_PendingDepositsChurn(t *testing.T) {
++	epoch_processing.RunPendingDepositsChurnTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7fa910acc1a7cc7a82d57b83112251369495dbb7
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__pending_deposits_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_PendingDeposits(t *testing.T) {
++	epoch_processing.RunPendingDepositsTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec8769029b36dd467b03c3508f36c722c98483a5
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__proposer_lookahead_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_ProposerLookahead(t *testing.T) {
++	epoch_processing.RunProposerLookaheadTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__ptc_window_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__ptc_window_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..c8844d5728ed5e799311381c40e281a41e1f8a0e
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__ptc_window_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_PTCWindow(t *testing.T) {
++	epoch_processing.RunPTCWindowTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..e3638b0d92b2e64270cf87510381b1205de2cdf8
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__randao_mixes_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_RandaoMixesReset(t *testing.T) {
++	epoch_processing.RunRandaoMixesResetTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..89da5bb32f49e2ac32449ba601e09f50ffcb36f6
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__registry_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_RegistryUpdates(t *testing.T) {
++	epoch_processing.RunRegistryUpdatesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2f3b4f666c996f20f0121468dbe3ef4661295ad5
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__rewards_and_penalties_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_RewardsAndPenalties(t *testing.T) {
++	epoch_processing.RunRewardsAndPenaltiesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_reset_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_reset_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6950735687b5be67d5b3b4ab75f23a9467a5d7cb
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_reset_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_SlashingsReset(t *testing.T) {
++	epoch_processing.RunSlashingsResetTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..90a17752d393ce50f3153d9df980985f4439b58b
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__slashings_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_Slashings(t *testing.T) {
++	epoch_processing.RunSlashingsTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..588089c0d7696ae8a22957ad357805d4e094da7d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__epoch_processing__sync_committee_updates_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/epoch_processing"
++)
++
++func TestMinimal_BenchFork_EpochProcessing_SyncCommitteeUpdates(t *testing.T) {
++	epoch_processing.RunSyncCommitteeUpdatesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__fast_confirmation__fast_confirmation_test.go b/testing/spectest/minimal/benchfork/benchfork__fast_confirmation__fast_confirmation_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..bed140a7498d92ed5bd69f222b9ec685247faa80
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__fast_confirmation__fast_confirmation_test.go
+@@ -0,0 +1,12 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/forkchoice"
++)
++
++func TestMinimal_BenchFork_FastConfirmation(t *testing.T) {
++	forkchoice.RunFastConfirmationForFork(t, "minimal", version.Gloas, "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__forkchoice__forkchoice_test.go b/testing/spectest/minimal/benchfork/benchfork__forkchoice__forkchoice_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7bb108584d03c6c4bbad993fbcc6c00450ea48a5
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__forkchoice__forkchoice_test.go
+@@ -0,0 +1,12 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/forkchoice"
++)
++
++func TestMinimal_BenchFork_Forkchoice(t *testing.T) {
++	forkchoice.RunForFork(t, "minimal", version.Gloas, "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__light_client__single_merkle_proof_test.go b/testing/spectest/minimal/benchfork/benchfork__light_client__single_merkle_proof_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1e4974b447e9089da48085f21ab94c3d29c088ba
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__light_client__single_merkle_proof_test.go
+@@ -0,0 +1,12 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/runtime/version"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/light_client"
++)
++
++func TestMinimal_BenchFork_LightClient_SingleMerkleProof(t *testing.T) {
++	light_client.RunLightClientSingleMerkleProofTestsForFork(t, "minimal", version.Gloas, "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__networking__custody_groups_test.go b/testing/spectest/minimal/benchfork/benchfork__networking__custody_groups_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7741faeda67d8bacec8e1090b4ba04dac499a2c
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__networking__custody_groups_test.go
+@@ -0,0 +1,15 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/fulu/networking"
++)
++
++func TestMinimal_BenchFork_Networking_CustodyGroups(t *testing.T) {
++	networking.RunCustodyGroupsTest(t, "minimal", "benchfork")
++}
++
++func TestMinimal_BenchFork_Networking_ComputeCustodyColumnsForCustodyGroup(t *testing.T) {
++	networking.RunComputeColumnsForCustodyGroupTest(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__attestation_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__attestation_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ee410c59372e5e6009f1c98e840f36ce8ea90d23
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__attestation_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_Attestation(t *testing.T) {
++	operations.RunAttestationTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__attester_slashing_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__attester_slashing_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..620beda10a7aa523f9f313c4dc4e58255e434604
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__attester_slashing_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_AttesterSlashing(t *testing.T) {
++	operations.RunAttesterSlashingTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__block_header_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__block_header_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f6480131ed20e1d46fd47b85814767d11f4e7faa
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__block_header_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_BlockHeader(t *testing.T) {
++	operations.RunBlockHeaderTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__bls_to_execution_change_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__bls_to_execution_change_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..07192d666707cad706c4f545b2bc391feb2cca81
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__bls_to_execution_change_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_BLSToExecutionChange(t *testing.T) {
++	operations.RunBLSToExecutionChangeTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__builder_deposit_request_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__builder_deposit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ffb81dd4431fa70aade2c331429ec03f7a75b23
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__builder_deposit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_BuilderDepositRequest(t *testing.T) {
++	operations.RunBuilderDepositRequestTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__builder_exit_request_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__builder_exit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..071600f2d157d645320bee7feeb565144fcafcff
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__builder_exit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_BuilderExitRequest(t *testing.T) {
++	operations.RunBuilderExitRequestTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__consolidation_request_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__consolidation_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..868bb21328b20d9343dd657379ab39867034c02a
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__consolidation_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_ConsolidationRequest(t *testing.T) {
++	operations.RunConsolidationTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__deposit_request_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__deposit_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..556f69c96f5da2c8614a95c252f5c363a82401a1
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__deposit_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_DepositRequests(t *testing.T) {
++	operations.RunDepositRequestsTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__execution_payload_bid_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__execution_payload_bid_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ec8161a76d02b805e67d6e26fee2a805c3fa09b5
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__execution_payload_bid_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_ExecutionPayloadBid(t *testing.T) {
++	operations.RunExecutionPayloadBidTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__parent_execution_payload_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__parent_execution_payload_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5d57b4c1345600eecb9733b14b99df1977d842a7
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__parent_execution_payload_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_ParentExecutionPayload(t *testing.T) {
++	operations.RunParentExecutionPayloadTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__payload_attestation_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__payload_attestation_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..988b3f96ed4815f09bf663cbc769dae2bed6405d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__payload_attestation_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_PayloadAttestation(t *testing.T) {
++	operations.RunPayloadAttestationTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__proposer_slashing_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__proposer_slashing_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5dbf9ae08284eacd564878e1df778ed390fc311
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__proposer_slashing_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_ProposerSlashing(t *testing.T) {
++	operations.RunProposerSlashingTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__sync_aggregate_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__sync_aggregate_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ce41f385211528141d1c8774765a0b40a4a114b1
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__sync_aggregate_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_SyncAggregate(t *testing.T) {
++	operations.RunSyncCommitteeTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_churn_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_churn_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..828c32daa485748a735745d8cd8a0979c08b0f1d
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_churn_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_VoluntaryExitChurn(t *testing.T) {
++	operations.RunVoluntaryExitChurnTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..aaed5ed803d3d54fa3e4a614ca9182bb72170505
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__voluntary_exit_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_VoluntaryExit(t *testing.T) {
++	operations.RunVoluntaryExitTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__withdrawal_request_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__withdrawal_request_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ebaa0e92db9f74a8f7cd0891065c7e2ad3b9a24
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__withdrawal_request_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_WithdrawalRequest(t *testing.T) {
++	operations.RunWithdrawalRequestTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__operations__withdrawals_test.go b/testing/spectest/minimal/benchfork/benchfork__operations__withdrawals_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..69a0242fea11f6ee6b4788f1dbebfa9b99d74ae3
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__operations__withdrawals_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/operations"
++)
++
++func TestMinimal_BenchFork_Operations_Withdrawals(t *testing.T) {
++	operations.RunWithdrawalsTestForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__random__random_test.go b/testing/spectest/minimal/benchfork/benchfork__random__random_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2dc38041dcb91929a552ad18f61fc5a6bb2e3c67
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__random__random_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/sanity"
++)
++
++func TestMinimal_BenchFork_Random(t *testing.T) {
++	sanity.RunBlockProcessingTestForFork(t, "minimal", "benchfork", "random/random/pyspec_tests")
++}
+diff --git a/testing/spectest/minimal/benchfork/benchfork__rewards__rewards_test.go b/testing/spectest/minimal/benchfork/benchfork__rewards__rewards_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..52f97db3747d1fbd858ed1937aa0d20f2cb8e8a4
+--- /dev/null
++++ b/testing/spectest/minimal/benchfork/benchfork__rewards__rewards_test.go
+@@ -0,0 +1,11 @@
++package benchfork
++
++import (
++	"testing"
++
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/shared/gloas/rewards"
++)
++
++func TestMinimal_BenchFork_Rewards(t *testing.T) {
++	rewards.RunPrecomputeRewardsAndPenaltiesTestsForFork(t, "minimal", "benchfork")
++}
+diff --git a/testing/spectest/shared/common/forkchoice/runner.go b/testing/spectest/shared/common/forkchoice/runner.go
+index ab6d3dfd3111cdf0eb66cd84c1f92ae02aa96526..d5f67d2cb0de3f310d196ac506a22a27c19ed9c3 100644
+--- a/testing/spectest/shared/common/forkchoice/runner.go
++++ b/testing/spectest/shared/common/forkchoice/runner.go
+@@ -53,20 +53,39 @@ func RunFastConfirmation(t *testing.T, config string, fork int) {
+ 	runTest(t, config, fork, "fast_confirmation", true)
+ }
+ 
+-func runTest(t *testing.T, config string, fork int, basePath string, fcr bool) { // nolint:gocognit
++// RunForFork executes the "fork_choice" tests of the vectors directory `dir` with the types of `fork`
++// (dir "benchfork" with fork version.Gloas: BenchFork keeps the Gloas types and is scheduled at epoch 0).
++func RunForFork(t *testing.T, config string, fork int, dir string) {
++	runTestDir(t, config, fork, dir, "fork_choice", false)
++}
++
++// RunFastConfirmationForFork executes the fast confirmation rule tests of the vectors directory `dir` (see RunForFork).
++func RunFastConfirmationForFork(t *testing.T, config string, fork int, dir string) {
++	runTestDir(t, config, fork, dir, "fast_confirmation", true)
++}
++
++func runTest(t *testing.T, config string, fork int, basePath string, fcr bool) {
++	runTestDir(t, config, fork, version.String(fork), basePath, fcr)
++}
++
++func runTestDir(t *testing.T, config string, fork int, dir string, basePath string, fcr bool) { // nolint:gocognit
++	if dir == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 	cfg := params.BeaconConfig()
+ 	params.SetGenesisFork(t, cfg, fork)
+-	testFolders, _ := utils.TestFolders(t, config, version.String(fork), basePath)
++	testFolders, _ := utils.TestFolders(t, config, dir, basePath)
+ 	if len(testFolders) == 0 {
+-		t.Fatalf("No test folders found for %s/%s/%s", config, version.String(fork), basePath)
++		t.Fatalf("No test folders found for %s/%s/%s", config, dir, basePath)
+ 	}
+ 
+ 	for _, folder := range testFolders {
+ 		folderPath := path.Join(basePath, folder.Name(), "pyspec_tests")
+-		testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(fork), folderPath)
++		testFolders, testsFolderPath := utils.TestFolders(t, config, dir, folderPath)
+ 		if len(testFolders) == 0 {
+-			t.Fatalf("No test folders found for %s/%s/%s", config, version.String(fork), folderPath)
++			t.Fatalf("No test folders found for %s/%s/%s", config, dir, folderPath)
+ 		}
+ 		var skipTests = map[string]string{
+ 			"voting_source_beyond_two_epoch":                            "#4807 backporting issues",
+diff --git a/testing/spectest/shared/common/light_client/single_merkle_proof.go b/testing/spectest/shared/common/light_client/single_merkle_proof.go
+index b769368639ad801f4d7de99535b34f06a591b623..1adafd0a9161796b0ace43fe383e952100520ae6 100644
+--- a/testing/spectest/shared/common/light_client/single_merkle_proof.go
++++ b/testing/spectest/shared/common/light_client/single_merkle_proof.go
+@@ -11,6 +11,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+ 	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/container/trie"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+@@ -23,9 +24,19 @@ import (
+ 
+ // RunLightClientSingleMerkleProofTests executes "light_client/single_merkle_proof/{BeaconState, BeaconBlockBody}" tests.
+ func RunLightClientSingleMerkleProofTests(t *testing.T, config string, v int) {
++	RunLightClientSingleMerkleProofTestsForFork(t, config, v, version.String(v))
++}
++
++// RunLightClientSingleMerkleProofTestsForFork runs the tests of the vectors directory `dir` with the types of `v`
++// (dir "benchfork" with v = version.Gloas).
++func RunLightClientSingleMerkleProofTestsForFork(t *testing.T, config string, v int, dir string) {
++	if dir == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	_, testsFolderPath := utils.TestFolders(t, config, version.String(v), "light_client/single_merkle_proof")
++	_, testsFolderPath := utils.TestFolders(t, config, dir, "light_client/single_merkle_proof")
+ 	testTypes, err := util.BazelListDirectories(testsFolderPath)
+ 	require.NoError(t, err)
+ 
+@@ -34,7 +45,7 @@ func RunLightClientSingleMerkleProofTests(t *testing.T, config string, v int) {
+ 	}
+ 
+ 	for _, testType := range testTypes {
+-		testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(v), fmt.Sprintf("light_client/single_merkle_proof/%s", testType))
++		testFolders, testsFolderPath := utils.TestFolders(t, config, dir, fmt.Sprintf("light_client/single_merkle_proof/%s", testType))
+ 		for _, folder := range testFolders {
+ 			helpers.ClearCache()
+ 			t.Run(fmt.Sprintf("%v/%v", testType, folder.Name()), func(t *testing.T) {
+diff --git a/testing/spectest/shared/common/operations/execution_payload_bid.go b/testing/spectest/shared/common/operations/execution_payload_bid.go
+index 8618c650e341a395b2ae8e5d63d0c095abf8a762..76ff811b013792c2a17334ef49adcbf27e67ebc9 100644
+--- a/testing/spectest/shared/common/operations/execution_payload_bid.go
++++ b/testing/spectest/shared/common/operations/execution_payload_bid.go
+@@ -23,6 +23,12 @@ func runExecutionPayloadBidTest(t *testing.T, config string, fork string, objNam
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 	cfg := params.BeaconConfig()
+ 	params.SetGenesisFork(t, cfg, version.Fulu)
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		cfg = params.BeaconConfig().Copy()
++		cfg.BenchForkEpoch = 0
++		params.OverrideBeaconConfig(cfg)
++	}
+ 
+ 	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/"+objName+"/pyspec_tests")
+ 	if len(testFolders) == 0 {
+diff --git a/testing/spectest/shared/gloas/epoch_processing/builder_pending_payments.go b/testing/spectest/shared/gloas/epoch_processing/builder_pending_payments.go
+index abb131d6f338a8a58b3a9246f5c14a07a5e6129e..fc4be64ee86be06e07e64c027f79d55d67c3594b 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/builder_pending_payments.go
++++ b/testing/spectest/shared/gloas/epoch_processing/builder_pending_payments.go
+@@ -11,8 +11,14 @@ import (
+ )
+ 
+ func RunBuilderPendingPaymentsTests(t *testing.T, config string) {
++	RunBuilderPendingPaymentsTestsForFork(t, config, "gloas")
++}
++
++// RunBuilderPendingPaymentsTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunBuilderPendingPaymentsTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/builder_pending_payments/pyspec_tests")
++	activateBenchFork(t, fork)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/builder_pending_payments/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/effective_balance_updates.go b/testing/spectest/shared/gloas/epoch_processing/effective_balance_updates.go
+index 5c9903606a23c8733b53b2f08c0bfe28d0a6280f..35a6238462adc852fe1e3afffd40ca18bddceb9b 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/effective_balance_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/effective_balance_updates.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunEffectiveBalanceUpdatesTests executes "epoch_processing/effective_balance_updates" tests.
+ func RunEffectiveBalanceUpdatesTests(t *testing.T, config string) {
++	RunEffectiveBalanceUpdatesTestsForFork(t, config, "gloas")
++}
++
++// RunEffectiveBalanceUpdatesTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunEffectiveBalanceUpdatesTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/effective_balance_updates/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/effective_balance_updates/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/eth1_data_reset.go b/testing/spectest/shared/gloas/epoch_processing/eth1_data_reset.go
+index ab15c64943260c1023992f1e0a05e8612c0e8fdf..5036265dbd2f96d1069a9d447e9df8f41948ee64 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/eth1_data_reset.go
++++ b/testing/spectest/shared/gloas/epoch_processing/eth1_data_reset.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunEth1DataResetTests executes "epoch_processing/eth1_data_reset" tests.
+ func RunEth1DataResetTests(t *testing.T, config string) {
++	RunEth1DataResetTestsForFork(t, config, "gloas")
++}
++
++// RunEth1DataResetTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunEth1DataResetTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/eth1_data_reset/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/eth1_data_reset/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/helpers.go b/testing/spectest/shared/gloas/epoch_processing/helpers.go
+index 968fa43e3f6600e68d7502e3028946295e1aa04e..371f45f2d7394b8aca49daf53c9f02fc180ecf67 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/helpers.go
++++ b/testing/spectest/shared/gloas/epoch_processing/helpers.go
+@@ -9,6 +9,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+ 	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
+ 	"github.com/OffchainLabs/prysm/v7/build/bazel"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/util"
+@@ -68,3 +69,14 @@ func RunEpochOperationTest(
+ 		return
+ 	}
+ }
++
++// activateBenchFork schedules BenchFork at epoch 0 (after utils.SetConfig reset the config) for the "benchfork" vectors.
++func activateBenchFork(t *testing.T, fork string) {
++	if fork != "benchfork" {
++		return
++	}
++	params.SetupTestConfigCleanup(t)
++	cfg := params.BeaconConfig().Copy()
++	cfg.BenchForkEpoch = 0
++	params.OverrideBeaconConfig(cfg)
++}
+diff --git a/testing/spectest/shared/gloas/epoch_processing/historical_summaries_update.go b/testing/spectest/shared/gloas/epoch_processing/historical_summaries_update.go
+index 451a20d4178d285b5d2af773e466368dbd7006c9..14d8c323961fb4106de04cd40eb6c7a8556d9736 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/historical_summaries_update.go
++++ b/testing/spectest/shared/gloas/epoch_processing/historical_summaries_update.go
+@@ -6,15 +6,25 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunHistoricalSummariesUpdateTests executes "epoch_processing/historical_summaries_update" tests.
+ func RunHistoricalSummariesUpdateTests(t *testing.T, config string) {
++	RunHistoricalSummariesUpdateTestsForFork(t, config, "gloas")
++}
++
++// RunHistoricalSummariesUpdateTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunHistoricalSummariesUpdateTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/historical_summaries_update/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/historical_summaries_update/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/inactivity_updates.go b/testing/spectest/shared/gloas/epoch_processing/inactivity_updates.go
+index 4c7cf8075fefc531604999b0b0155042c0955b4c..847c583385e7339da6bbb73eb913216af2a3c82a 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/inactivity_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/inactivity_updates.go
+@@ -8,16 +8,26 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunInactivityUpdatesTest executes "epoch_processing/inactivity_updates" tests.
+ func RunInactivityUpdatesTest(t *testing.T, config string) {
++	RunInactivityUpdatesTestForFork(t, config, "gloas")
++}
++
++// RunInactivityUpdatesTestForFork runs the "epoch_processing/inactivity_updates" tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunInactivityUpdatesTestForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+ 	testPath := "epoch_processing/inactivity_updates/pyspec_tests"
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", testPath)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, testPath)
+ 	for _, folder := range testFolders {
+ 		helpers.ClearCache()
+ 		t.Run(folder.Name(), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/epoch_processing/justification_and_finalization.go b/testing/spectest/shared/gloas/epoch_processing/justification_and_finalization.go
+index 8e0c85363648170b9cc317f13a1363ceff0f4cc6..017a87b0588ee11accb68d26dfb3534442c8647e 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/justification_and_finalization.go
++++ b/testing/spectest/shared/gloas/epoch_processing/justification_and_finalization.go
+@@ -14,10 +14,16 @@ import (
+ 
+ // RunJustificationAndFinalizationTests executes "epoch_processing/justification_and_finalization" tests.
+ func RunJustificationAndFinalizationTests(t *testing.T, config string) {
++	RunJustificationAndFinalizationTestsForFork(t, config, "gloas")
++}
++
++// RunJustificationAndFinalizationTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunJustificationAndFinalizationTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+ 	testPath := "epoch_processing/justification_and_finalization/pyspec_tests"
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", testPath)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, testPath)
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/participation_flag_updates.go b/testing/spectest/shared/gloas/epoch_processing/participation_flag_updates.go
+index 83b72388fc1c0a5ac69af9440a47f9f81bba22b2..56defbbd2b46ec68c25f3b99b6d0a1d0fbb9bdee 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/participation_flag_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/participation_flag_updates.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunParticipationFlagUpdatesTests executes "epoch_processing/participation_flag_updates" tests.
+ func RunParticipationFlagUpdatesTests(t *testing.T, config string) {
++	RunParticipationFlagUpdatesTestsForFork(t, config, "gloas")
++}
++
++// RunParticipationFlagUpdatesTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunParticipationFlagUpdatesTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/participation_flag_updates/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/participation_flag_updates/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/pending_consolidations.go b/testing/spectest/shared/gloas/epoch_processing/pending_consolidations.go
+index ec471bd57e3bc471d878c2571a550937e5158df6..716ef57209fd04f2ba034b190ef8e2342ab027f1 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/pending_consolidations.go
++++ b/testing/spectest/shared/gloas/epoch_processing/pending_consolidations.go
+@@ -12,9 +12,15 @@ import (
+ )
+ 
+ func RunPendingConsolidationsTests(t *testing.T, config string) {
++	RunPendingConsolidationsTestsForFork(t, config, "gloas")
++}
++
++// RunPendingConsolidationsTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPendingConsolidationsTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/pending_consolidations/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/pending_consolidations/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/pending_deposits.go b/testing/spectest/shared/gloas/epoch_processing/pending_deposits.go
+index 83e83b96de873e7d055b81debb896b87c0ddc208..de3f26729cc1364ff33276af698788488f540ba6 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/pending_deposits.go
++++ b/testing/spectest/shared/gloas/epoch_processing/pending_deposits.go
+@@ -14,17 +14,23 @@ import (
+ )
+ 
+ func RunPendingDepositsTests(t *testing.T, config string) {
+-	runPendingDepositsTestsAt(t, config, "epoch_processing/pending_deposits/pyspec_tests")
++	runPendingDepositsTestsAt(t, config, "gloas", "epoch_processing/pending_deposits/pyspec_tests")
++}
++
++// RunPendingDepositsTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPendingDepositsTestsForFork(t *testing.T, config, fork string) {
++	runPendingDepositsTestsAt(t, config, fork, "epoch_processing/pending_deposits/pyspec_tests")
+ }
+ 
+ func RunPendingDepositsChurnTests(t *testing.T, config string) {
+-	runPendingDepositsTestsAt(t, config, "epoch_processing/pending_deposits_churn/pyspec_tests")
++	runPendingDepositsTestsAt(t, config, "gloas", "epoch_processing/pending_deposits_churn/pyspec_tests")
+ }
+ 
+-func runPendingDepositsTestsAt(t *testing.T, config, testPath string) {
++func runPendingDepositsTestsAt(t *testing.T, config, fork, testPath string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", testPath)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, testPath)
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+@@ -38,3 +44,8 @@ func processPendingDeposits(t *testing.T, st state.BeaconState) (state.BeaconSta
+ 	require.NoError(t, err)
+ 	return st, electra.ProcessPendingDeposits(context.TODO(), st, primitives.Gwei(tab))
+ }
++
++// RunPendingDepositsChurnTestsForFork runs the churn handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPendingDepositsChurnTestsForFork(t *testing.T, config, fork string) {
++	runPendingDepositsTestsAt(t, config, fork, "epoch_processing/pending_deposits_churn/pyspec_tests")
++}
+diff --git a/testing/spectest/shared/gloas/epoch_processing/proposer_lookahead.go b/testing/spectest/shared/gloas/epoch_processing/proposer_lookahead.go
+index ada42b2343a43e30d370209c857047d9cc5dafa9..0bfc6ea0a944e3d791701aaf4e262bc8dde5025b 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/proposer_lookahead.go
++++ b/testing/spectest/shared/gloas/epoch_processing/proposer_lookahead.go
+@@ -6,15 +6,25 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/gloas"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunProposerLookaheadTests executes "epoch_processing/proposer_lookahead" tests.
+ func RunProposerLookaheadTests(t *testing.T, config string) {
++	RunProposerLookaheadTestsForFork(t, config, "gloas")
++}
++
++// RunProposerLookaheadTestsForFork runs "epoch_processing/proposer_lookahead" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunProposerLookaheadTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/proposer_lookahead/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/proposer_lookahead/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/ptc_window.go b/testing/spectest/shared/gloas/epoch_processing/ptc_window.go
+index c2369253f4d8c6975a77fd0d02aa24cbb5ce9d3a..8147a8649185b226c93a2d2fb50320a36b743f94 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/ptc_window.go
++++ b/testing/spectest/shared/gloas/epoch_processing/ptc_window.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunPTCWindowTests executes "epoch_processing/ptc_window" tests.
+ func RunPTCWindowTests(t *testing.T, config string) {
++	RunPTCWindowTestsForFork(t, config, "gloas")
++}
++
++// RunPTCWindowTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPTCWindowTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/ptc_window/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/ptc_window/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/randao_mixes_reset.go b/testing/spectest/shared/gloas/epoch_processing/randao_mixes_reset.go
+index 79b1e7bec28f13b25d24fd006981ce629a110472..94a6efdc21360af518bd348b1b187c28e9e4b273 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/randao_mixes_reset.go
++++ b/testing/spectest/shared/gloas/epoch_processing/randao_mixes_reset.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunRandaoMixesResetTests executes "epoch_processing/randao_mixes_reset" tests.
+ func RunRandaoMixesResetTests(t *testing.T, config string) {
++	RunRandaoMixesResetTestsForFork(t, config, "gloas")
++}
++
++// RunRandaoMixesResetTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunRandaoMixesResetTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/randao_mixes_reset/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/randao_mixes_reset/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/registry_updates.go b/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
+index c5e56a29e8c4d18f050962ef4e745f89785e2280..4b4afd972019d8ff702dcba09f1395a3e6e9595b 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/registry_updates.go
+@@ -8,15 +8,25 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunRegistryUpdatesTests executes "epoch_processing/registry_updates" tests.
+ func RunRegistryUpdatesTests(t *testing.T, config string) {
++	RunRegistryUpdatesTestsForFork(t, config, "gloas")
++}
++
++// RunRegistryUpdatesTestsForFork runs "epoch_processing/registry_updates" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunRegistryUpdatesTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/registry_updates/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/registry_updates/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/epoch_processing/rewards_and_penalties.go b/testing/spectest/shared/gloas/epoch_processing/rewards_and_penalties.go
+index f307362719ae9eaac21ca7db63686d620500910d..09bc96c3429e02e6b55d19bc88705d4161fa84cd 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/rewards_and_penalties.go
++++ b/testing/spectest/shared/gloas/epoch_processing/rewards_and_penalties.go
+@@ -8,16 +8,26 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunRewardsAndPenaltiesTests executes "epoch_processing/rewards_and_penalties" tests.
+ func RunRewardsAndPenaltiesTests(t *testing.T, config string) {
++	RunRewardsAndPenaltiesTestsForFork(t, config, "gloas")
++}
++
++// RunRewardsAndPenaltiesTestsForFork runs the "epoch_processing/rewards_and_penalties" tests of a Gloas-schema fork ("gloas" or "benchfork").
++func RunRewardsAndPenaltiesTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+ 	testPath := "epoch_processing/rewards_and_penalties/pyspec_tests"
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", testPath)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, testPath)
+ 	for _, folder := range testFolders {
+ 		helpers.ClearCache()
+ 		t.Run(folder.Name(), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/epoch_processing/slashings.go b/testing/spectest/shared/gloas/epoch_processing/slashings.go
+index da355adb82a861cb96c59b137403952c02aed137..93dae870326f395829f00466eec5bdbff436fe35 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/slashings.go
++++ b/testing/spectest/shared/gloas/epoch_processing/slashings.go
+@@ -8,15 +8,25 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ // RunSlashingsTests executes "epoch_processing/slashings" tests.
+ func RunSlashingsTests(t *testing.T, config string) {
++	RunSlashingsTestsForFork(t, config, "gloas")
++}
++
++// RunSlashingsTestsForFork runs "epoch_processing/slashings" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunSlashingsTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/slashings/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/slashings/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/epoch_processing/slashings_reset.go b/testing/spectest/shared/gloas/epoch_processing/slashings_reset.go
+index 8c53213ffae06e07c33fd540293e7587005c6f63..06abe9a5f5647915344fb90f50cf738c69557010 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/slashings_reset.go
++++ b/testing/spectest/shared/gloas/epoch_processing/slashings_reset.go
+@@ -12,9 +12,15 @@ import (
+ 
+ // RunSlashingsResetTests executes "epoch_processing/slashings_reset" tests.
+ func RunSlashingsResetTests(t *testing.T, config string) {
++	RunSlashingsResetTestsForFork(t, config, "gloas")
++}
++
++// RunSlashingsResetTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunSlashingsResetTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/slashings_reset/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/slashings_reset/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/epoch_processing/sync_committee_updates.go b/testing/spectest/shared/gloas/epoch_processing/sync_committee_updates.go
+index c53044881b8999de04e293693bd704791b838b7d..e1167f359a07b53c6097825be1e932118c642536 100644
+--- a/testing/spectest/shared/gloas/epoch_processing/sync_committee_updates.go
++++ b/testing/spectest/shared/gloas/epoch_processing/sync_committee_updates.go
+@@ -13,9 +13,15 @@ import (
+ )
+ 
+ func RunSyncCommitteeUpdatesTests(t *testing.T, config string) {
++	RunSyncCommitteeUpdatesTestsForFork(t, config, "gloas")
++}
++
++// RunSyncCommitteeUpdatesTestsForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunSyncCommitteeUpdatesTestsForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
++	activateBenchFork(t, fork)
+ 
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", "epoch_processing/sync_committee_updates/pyspec_tests")
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "epoch_processing/sync_committee_updates/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			helpers.ClearCache()
+diff --git a/testing/spectest/shared/gloas/operations/attestation.go b/testing/spectest/shared/gloas/operations/attestation.go
+index 9233dab5b40f4d26845a09c5e6e969e3a57f9539..7a81c8bf1837c318178d2dfee231f2c047fdd915 100644
+--- a/testing/spectest/shared/gloas/operations/attestation.go
++++ b/testing/spectest/shared/gloas/operations/attestation.go
+@@ -4,6 +4,7 @@ import (
+ 	"testing"
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/altair"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+@@ -22,5 +23,21 @@ func blockWithAttestation(attestationSSZ []byte) (interfaces.SignedBeaconBlock,
+ }
+ 
+ func RunAttestationTest(t *testing.T, config string) {
+-	common.RunAttestationTest(t, config, version.String(version.Gloas), blockWithAttestation, altair.ProcessAttestationsNoVerifySignature, sszToState)
++	RunAttestationTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunAttestationTestForFork runs "operations/attestation" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunAttestationTestForFork(t *testing.T, config, fork string) {
++	blockFn := blockWithAttestation
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		// common.RunAttestationTest resets the config first; activate BenchFork once it did (before each case).
++		blockFn = func(ssz []byte) (interfaces.SignedBeaconBlock, error) {
++			cfg := params.BeaconConfig().Copy()
++			cfg.BenchForkEpoch = 0
++			params.OverrideBeaconConfig(cfg)
++			return blockWithAttestation(ssz)
++		}
++	}
++	common.RunAttestationTest(t, config, fork, blockFn, altair.ProcessAttestationsNoVerifySignature, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/attester_slashing.go b/testing/spectest/shared/gloas/operations/attester_slashing.go
+index c36ed2a34b29609bfdbf0e7c76ee4cf4653de20e..612cbf45ae6d47112bff89d24e47dc647ecb2c0a 100644
+--- a/testing/spectest/shared/gloas/operations/attester_slashing.go
++++ b/testing/spectest/shared/gloas/operations/attester_slashing.go
+@@ -1,6 +1,8 @@
+ package operations
+ 
+ import (
++	"github.com/OffchainLabs/prysm/v7/config/params"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"testing"
+ 
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+@@ -24,5 +26,14 @@ func blockWithAttesterSlashing(asSSZ []byte) (interfaces.SignedBeaconBlock, erro
+ }
+ 
+ func RunAttesterSlashingTest(t *testing.T, config string) {
+-	common.RunAttesterSlashingTest(t, config, version.String(version.Gloas), blockWithAttesterSlashing, sszToState)
++	RunAttesterSlashingTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunAttesterSlashingTestForFork runs "operations/attester_slashing" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunAttesterSlashingTestForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
++	common.RunAttesterSlashingTest(t, config, fork, blockWithAttesterSlashing, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/block_header.go b/testing/spectest/shared/gloas/operations/block_header.go
+index cb640b39630190fe2ab6d983feb5ca40f0d16a41..aa141a911f4231d07aff6042dbfeb68d25b3d2b2 100644
+--- a/testing/spectest/shared/gloas/operations/block_header.go
++++ b/testing/spectest/shared/gloas/operations/block_header.go
+@@ -8,5 +8,11 @@ import (
+ )
+ 
+ func RunBlockHeaderTest(t *testing.T, config string) {
+-	common.RunBlockHeaderTest(t, config, version.String(version.Gloas), sszToBlock, sszToState)
++	RunBlockHeaderTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunBlockHeaderTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunBlockHeaderTestForFork(t *testing.T, config, fork string) {
++	activateBenchFork(t, fork)
++	common.RunBlockHeaderTest(t, config, fork, sszToBlock, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/bls_to_execution_changes.go b/testing/spectest/shared/gloas/operations/bls_to_execution_changes.go
+index 18bd77dc227803d5fb41e4860836ed7943869b34..7f16f4a061fa508fc1067983005c43676f989f8a 100644
+--- a/testing/spectest/shared/gloas/operations/bls_to_execution_changes.go
++++ b/testing/spectest/shared/gloas/operations/bls_to_execution_changes.go
+@@ -24,5 +24,11 @@ func blockWithBlsChange(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+ }
+ 
+ func RunBLSToExecutionChangeTest(t *testing.T, config string) {
+-	common.RunBLSToExecutionChangeTest(t, config, version.String(version.Gloas), blockWithBlsChange, sszToState)
++	RunBLSToExecutionChangeTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunBLSToExecutionChangeTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunBLSToExecutionChangeTestForFork(t *testing.T, config, fork string) {
++	activateBenchFork(t, fork)
++	common.RunBLSToExecutionChangeTest(t, config, fork, blockWithBlsChange, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/builder_deposit_request.go b/testing/spectest/shared/gloas/operations/builder_deposit_request.go
+index 17bd120f433833ea71362bb6f5bc90f127400216..b75874ec5140c7f5fd9392fe880998287345d46e 100644
+--- a/testing/spectest/shared/gloas/operations/builder_deposit_request.go
++++ b/testing/spectest/shared/gloas/operations/builder_deposit_request.go
+@@ -19,8 +19,14 @@ import (
+ )
+ 
+ func RunBuilderDepositRequestTest(t *testing.T, config string) {
++	RunBuilderDepositRequestTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunBuilderDepositRequestTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunBuilderDepositRequestTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/builder_deposit_request/pyspec_tests")
++	activateBenchFork(t, fork)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/builder_deposit_request/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/operations/builder_exit_request.go b/testing/spectest/shared/gloas/operations/builder_exit_request.go
+index 5fa39863a4bc7c501fc3267752c578acfda8dfc9..4488dd35d94a5f4ec12e591fa4eecab73f33d78e 100644
+--- a/testing/spectest/shared/gloas/operations/builder_exit_request.go
++++ b/testing/spectest/shared/gloas/operations/builder_exit_request.go
+@@ -19,8 +19,14 @@ import (
+ )
+ 
+ func RunBuilderExitRequestTest(t *testing.T, config string) {
++	RunBuilderExitRequestTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunBuilderExitRequestTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunBuilderExitRequestTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/builder_exit_request/pyspec_tests")
++	activateBenchFork(t, fork)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/builder_exit_request/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/operations/consolidations.go b/testing/spectest/shared/gloas/operations/consolidations.go
+index bd97759af210c350d9f637e1dac4d0b507bad391..766622a75116292c97dba3f913f7ef53ac6c6edc 100644
+--- a/testing/spectest/shared/gloas/operations/consolidations.go
++++ b/testing/spectest/shared/gloas/operations/consolidations.go
+@@ -26,5 +26,11 @@ func blockWithConsolidation(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+ }
+ 
+ func RunConsolidationTest(t *testing.T, config string) {
+-	common.RunConsolidationTest(t, config, version.String(version.Gloas), blockWithConsolidation, sszToState)
++	RunConsolidationTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunConsolidationTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunConsolidationTestForFork(t *testing.T, config, fork string) {
++	activateBenchFork(t, fork)
++	common.RunConsolidationTest(t, config, fork, blockWithConsolidation, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/deposit_request.go b/testing/spectest/shared/gloas/operations/deposit_request.go
+index c9e67783ce51b4a84fe5499f4768f0ad08684af6..23ba44a68ec645344a408045cc27fef957099e8d 100644
+--- a/testing/spectest/shared/gloas/operations/deposit_request.go
++++ b/testing/spectest/shared/gloas/operations/deposit_request.go
+@@ -7,6 +7,7 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/gloas"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	enginev1 "github.com/OffchainLabs/prysm/v7/proto/engine/v1"
+@@ -33,8 +34,19 @@ func blockWithDepositRequest(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+ }
+ 
+ func RunDepositRequestsTest(t *testing.T, config string) {
++	RunDepositRequestsTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunDepositRequestsTestForFork runs "operations/deposit_request" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunDepositRequestsTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/deposit_request/pyspec_tests")
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		cfg := params.BeaconConfig().Copy()
++		cfg.BenchForkEpoch = 0
++		params.OverrideBeaconConfig(cfg)
++	}
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/deposit_request/pyspec_tests")
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+ 			folderPath := path.Join(testsFolderPath, folder.Name())
+diff --git a/testing/spectest/shared/gloas/operations/execution_payload_bid.go b/testing/spectest/shared/gloas/operations/execution_payload_bid.go
+index f66325420c6b20f06afba04e8fe637fcf1932ee9..f06a0e5e3af5da5bbbeabb61e55917674a329de0 100644
+--- a/testing/spectest/shared/gloas/operations/execution_payload_bid.go
++++ b/testing/spectest/shared/gloas/operations/execution_payload_bid.go
+@@ -24,5 +24,11 @@ func blockWithSignedExecutionPayloadBid(bidSSZ []byte) (interfaces.SignedBeaconB
+ }
+ 
+ func RunExecutionPayloadBidTest(t *testing.T, config string) {
+-	common.RunExecutionPayloadBidTest(t, config, version.String(version.Gloas), blockWithSignedExecutionPayloadBid, sszToState)
++	RunExecutionPayloadBidTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunExecutionPayloadBidTestForFork runs "operations/execution_payload_bid" for a Gloas-schema fork
++// ("gloas" or "benchfork").
++func RunExecutionPayloadBidTestForFork(t *testing.T, config, fork string) {
++	common.RunExecutionPayloadBidTest(t, config, fork, blockWithSignedExecutionPayloadBid, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/helpers.go b/testing/spectest/shared/gloas/operations/helpers.go
+index b4666b5d1dc4b2b0e75f76b579beadb1259a45a1..6ea1d294a8b78f15320fbeec153517579a34348e 100644
+--- a/testing/spectest/shared/gloas/operations/helpers.go
++++ b/testing/spectest/shared/gloas/operations/helpers.go
+@@ -1,11 +1,15 @@
+ package operations
+ 
+ import (
++	"testing"
++
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
+ 	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ func sszToState(b []byte) (state.BeaconState, error) {
+@@ -30,3 +34,16 @@ func sszToBlockBody(b []byte) (interfaces.ReadOnlyBeaconBlockBody, error) {
+ 	}
+ 	return blocks.NewBeaconBlockBody(base)
+ }
++
++// activateBenchFork schedules BenchFork at epoch 0 for the "benchfork" vectors: in the current config (runners that
++// already called utils.SetConfig) and in every later utils.SetConfig of the test (runners of shared/common call it).
++func activateBenchFork(t *testing.T, fork string) {
++	if fork != "benchfork" {
++		return
++	}
++	params.SetupTestConfigCleanup(t)
++	utils.UseBenchFork(t)
++	cfg := params.BeaconConfig().Copy()
++	cfg.BenchForkEpoch = 0
++	params.OverrideBeaconConfig(cfg)
++}
+diff --git a/testing/spectest/shared/gloas/operations/parent_execution_payload.go b/testing/spectest/shared/gloas/operations/parent_execution_payload.go
+index 7ac93d5c8d6f47c555c027a9eb3b2d501eb71007..ef02f3dd84c6d867e18c1a0eb37bf1034cabc1e2 100644
+--- a/testing/spectest/shared/gloas/operations/parent_execution_payload.go
++++ b/testing/spectest/shared/gloas/operations/parent_execution_payload.go
+@@ -18,10 +18,16 @@ import (
+ )
+ 
+ func RunParentExecutionPayloadTest(t *testing.T, config string) {
++	RunParentExecutionPayloadTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunParentExecutionPayloadTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunParentExecutionPayloadTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/parent_execution_payload/pyspec_tests")
++	activateBenchFork(t, fork)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/parent_execution_payload/pyspec_tests")
+ 	if len(testFolders) == 0 {
+-		t.Fatalf("No test folders found for %s/%s/%s", config, version.String(version.Gloas), "operations/parent_execution_payload/pyspec_tests")
++		t.Fatalf("No test folders found for %s/%s/%s", config, fork, "operations/parent_execution_payload/pyspec_tests")
+ 	}
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/operations/payload_attestation.go b/testing/spectest/shared/gloas/operations/payload_attestation.go
+index 3ebd2a36f02dccf1d0a1019b3e61d95d7b5068e2..a2e443fa57483e1170cf74e25df71748715506d8 100644
+--- a/testing/spectest/shared/gloas/operations/payload_attestation.go
++++ b/testing/spectest/shared/gloas/operations/payload_attestation.go
+@@ -8,5 +8,11 @@ import (
+ )
+ 
+ func RunPayloadAttestationTest(t *testing.T, config string) {
+-	common.RunPayloadAttestationTest(t, config, version.String(version.Gloas), sszToState)
++	RunPayloadAttestationTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunPayloadAttestationTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPayloadAttestationTestForFork(t *testing.T, config, fork string) {
++	activateBenchFork(t, fork)
++	common.RunPayloadAttestationTest(t, config, fork, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/proposer_slashing.go b/testing/spectest/shared/gloas/operations/proposer_slashing.go
+index ea4dff8ec3485dc8f835a924edddead36876121a..cccc32039fba62310a043c79a1c6d46435e97c1d 100644
+--- a/testing/spectest/shared/gloas/operations/proposer_slashing.go
++++ b/testing/spectest/shared/gloas/operations/proposer_slashing.go
+@@ -1,6 +1,8 @@
+ package operations
+ 
+ import (
++	"github.com/OffchainLabs/prysm/v7/config/params"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ 	"testing"
+ 
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+@@ -24,5 +26,14 @@ func blockWithProposerSlashing(ssz []byte) (interfaces.SignedBeaconBlock, error)
+ }
+ 
+ func RunProposerSlashingTest(t *testing.T, config string) {
+-	common.RunProposerSlashingTest(t, config, version.String(version.Gloas), blockWithProposerSlashing, sszToState)
++	RunProposerSlashingTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunProposerSlashingTestForFork runs "operations/proposer_slashing" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunProposerSlashingTestForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
++	common.RunProposerSlashingTest(t, config, fork, blockWithProposerSlashing, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/sync_committee.go b/testing/spectest/shared/gloas/operations/sync_committee.go
+index 6588a758b5e01910ef0eb347a8e83b83317f889e..8e8c0d8c20729e384c9b2acc014ca58d2f0be788 100644
+--- a/testing/spectest/shared/gloas/operations/sync_committee.go
++++ b/testing/spectest/shared/gloas/operations/sync_committee.go
+@@ -3,11 +3,13 @@ package operations
+ import (
+ 	"testing"
+ 
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/runtime/version"
+ 	common "github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/operations"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ func blockWithSyncAggregate(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+@@ -24,5 +26,14 @@ func blockWithSyncAggregate(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+ }
+ 
+ func RunSyncCommitteeTest(t *testing.T, config string) {
+-	common.RunSyncCommitteeTest(t, config, version.String(version.Gloas), blockWithSyncAggregate, sszToState)
++	RunSyncCommitteeTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunSyncCommitteeTestForFork runs "operations/sync_aggregate" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunSyncCommitteeTestForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
++	common.RunSyncCommitteeTest(t, config, fork, blockWithSyncAggregate, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/voluntary_exit.go b/testing/spectest/shared/gloas/operations/voluntary_exit.go
+index d6437be854219a608b66a6fb0d1f7957900ad182..01593a40b603e4d6cabffc77790bb175b93e3aae 100644
+--- a/testing/spectest/shared/gloas/operations/voluntary_exit.go
++++ b/testing/spectest/shared/gloas/operations/voluntary_exit.go
+@@ -3,11 +3,13 @@ package operations
+ import (
+ 	"testing"
+ 
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/runtime/version"
+ 	common "github.com/OffchainLabs/prysm/v7/testing/spectest/shared/common/operations"
++	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+ )
+ 
+ func blockWithVoluntaryExit(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+@@ -26,3 +28,12 @@ func blockWithVoluntaryExit(ssz []byte) (interfaces.SignedBeaconBlock, error) {
+ func RunVoluntaryExitTest(t *testing.T, config string) {
+ 	common.RunVoluntaryExitTest(t, config, version.String(version.Gloas), blockWithVoluntaryExit, sszToState)
+ }
++
++// RunVoluntaryExitTestForFork runs "operations/voluntary_exit" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunVoluntaryExitTestForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
++	common.RunVoluntaryExitTest(t, config, fork, blockWithVoluntaryExit, sszToState)
++}
+diff --git a/testing/spectest/shared/gloas/operations/voluntary_exit_churn.go b/testing/spectest/shared/gloas/operations/voluntary_exit_churn.go
+index f2cd7ce93682dd9a5c609c80455762e24e1ccf5a..592dcb785b478a0092e83001c3137950183cb77f 100644
+--- a/testing/spectest/shared/gloas/operations/voluntary_exit_churn.go
++++ b/testing/spectest/shared/gloas/operations/voluntary_exit_churn.go
+@@ -18,8 +18,14 @@ import (
+ )
+ 
+ func RunVoluntaryExitChurnTest(t *testing.T, config string) {
++	RunVoluntaryExitChurnTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunVoluntaryExitChurnTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunVoluntaryExitChurnTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/voluntary_exit_churn/pyspec_tests")
++	activateBenchFork(t, fork)
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/voluntary_exit_churn/pyspec_tests")
+ 	if len(testFolders) == 0 {
+ 		t.Fatalf("No test folders found for voluntary_exit_churn")
+ 	}
+diff --git a/testing/spectest/shared/gloas/operations/withdrawal_request.go b/testing/spectest/shared/gloas/operations/withdrawal_request.go
+index 72546a8cdbd19300c69632036bd2053dec4017ed..1e21b56e739186b46800c7084944a3bb2dcca847 100644
+--- a/testing/spectest/shared/gloas/operations/withdrawal_request.go
++++ b/testing/spectest/shared/gloas/operations/withdrawal_request.go
+@@ -26,5 +26,11 @@ func blockWithWithdrawalRequest(ssz []byte) (interfaces.SignedBeaconBlock, error
+ }
+ 
+ func RunWithdrawalRequestTest(t *testing.T, config string) {
+-	common.RunWithdrawalRequestTest(t, config, version.String(version.Gloas), blockWithWithdrawalRequest, sszToState)
++	RunWithdrawalRequestTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunWithdrawalRequestTestForFork runs the handler for a Gloas-schema fork ("gloas" or "benchfork").
++func RunWithdrawalRequestTestForFork(t *testing.T, config, fork string) {
++	activateBenchFork(t, fork)
++	common.RunWithdrawalRequestTest(t, config, fork, blockWithWithdrawalRequest, sszToState)
+ }
+diff --git a/testing/spectest/shared/gloas/operations/withdrawals.go b/testing/spectest/shared/gloas/operations/withdrawals.go
+index d291ecff9e34cdc61e271301458e0832287e9da4..36aa78da9f9b47c97311c9dd360d87172d4fe920 100644
+--- a/testing/spectest/shared/gloas/operations/withdrawals.go
++++ b/testing/spectest/shared/gloas/operations/withdrawals.go
+@@ -7,6 +7,7 @@ import (
+ 
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/gloas"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/state"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/blocks"
+ 	"github.com/OffchainLabs/prysm/v7/consensus-types/interfaces"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+@@ -26,10 +27,21 @@ func emptyBlockGloas() (interfaces.SignedBeaconBlock, error) {
+ }
+ 
+ func RunWithdrawalsTest(t *testing.T, config string) {
++	RunWithdrawalsTestForFork(t, config, version.String(version.Gloas))
++}
++
++// RunWithdrawalsTestForFork runs "operations/withdrawals" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunWithdrawalsTestForFork(t *testing.T, config, fork string) {
+ 	require.NoError(t, utils.SetConfig(t, config))
+-	testFolders, testsFolderPath := utils.TestFolders(t, config, version.String(version.Gloas), "operations/withdrawals/pyspec_tests")
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		cfg := params.BeaconConfig().Copy()
++		cfg.BenchForkEpoch = 0
++		params.OverrideBeaconConfig(cfg)
++	}
++	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "operations/withdrawals/pyspec_tests")
+ 	if len(testFolders) == 0 {
+-		t.Fatalf("No test folders found for %s/%s/%s", config, version.String(version.Gloas), "operations/withdrawals/pyspec_tests")
++		t.Fatalf("No test folders found for %s/%s/%s", config, fork, "operations/withdrawals/pyspec_tests")
+ 	}
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/rewards/rewards_penalties.go b/testing/spectest/shared/gloas/rewards/rewards_penalties.go
+index 02f27c5e27ba0f38ddcfb27fe254052d9e286673..0b4f5998245b265194546a2f490023942eba6b3d 100644
+--- a/testing/spectest/shared/gloas/rewards/rewards_penalties.go
++++ b/testing/spectest/shared/gloas/rewards/rewards_penalties.go
+@@ -12,6 +12,7 @@ import (
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/electra"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+@@ -38,14 +39,23 @@ func (d *Delta) unmarshalSSZ(buf []byte) error {
+ 
+ // RunPrecomputeRewardsAndPenaltiesTests executes "rewards/{basic, leak, random}" tests.
+ func RunPrecomputeRewardsAndPenaltiesTests(t *testing.T, config string) {
++	RunPrecomputeRewardsAndPenaltiesTestsForFork(t, config, "gloas")
++}
++
++// RunPrecomputeRewardsAndPenaltiesTestsForFork runs "rewards/*" for a Gloas-schema fork ("gloas" or "benchfork").
++func RunPrecomputeRewardsAndPenaltiesTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
+ 
+-	_, testsFolderPath := utils.TestFolders(t, config, "gloas", "rewards")
++	_, testsFolderPath := utils.TestFolders(t, config, fork, "rewards")
+ 	testTypes, err := util.BazelListDirectories(testsFolderPath)
+ 	require.NoError(t, err)
+ 
+ 	for _, testType := range testTypes {
+-		testFolders, testsFolderPath := utils.TestFolders(t, config, "gloas", fmt.Sprintf("rewards/%s/pyspec_tests", testType))
++		testFolders, testsFolderPath := utils.TestFolders(t, config, fork, fmt.Sprintf("rewards/%s/pyspec_tests", testType))
+ 		for _, folder := range testFolders {
+ 			helpers.ClearCache()
+ 			t.Run(fmt.Sprintf("%v/%v", testType, folder.Name()), func(t *testing.T) {
+diff --git a/testing/spectest/shared/gloas/sanity/slot_processing.go b/testing/spectest/shared/gloas/sanity/slot_processing.go
+index 1e5ba8ea7eaf9ed6c62d5f0d93f5757f45db5b2c..64f15ad98b6366524232d1115d00c04a2db0d87b 100644
+--- a/testing/spectest/shared/gloas/sanity/slot_processing.go
++++ b/testing/spectest/shared/gloas/sanity/slot_processing.go
+@@ -4,9 +4,12 @@ import (
+ 	"context"
+ 	"strconv"
+ 	"testing"
++	"time"
+ 
++	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/helpers"
+ 	"github.com/OffchainLabs/prysm/v7/beacon-chain/core/transition"
+ 	state_native "github.com/OffchainLabs/prysm/v7/beacon-chain/state/state-native"
++	"github.com/OffchainLabs/prysm/v7/config/params"
+ 	ethpb "github.com/OffchainLabs/prysm/v7/proto/prysm/v1alpha1"
+ 	"github.com/OffchainLabs/prysm/v7/testing/require"
+ 	"github.com/OffchainLabs/prysm/v7/testing/spectest/utils"
+@@ -25,12 +28,22 @@ func RunSlotProcessingTests(t *testing.T, config string) {
+ 
+ // RunSlotProcessingTestsForFork executes "sanity/slots" tests of a Gloas-schema fork ("gloas" or "benchfork").
+ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
++	if fork == "benchfork" {
++		utils.UseBenchFork(t)
++	}
+ 	require.NoError(t, utils.SetConfig(t, config))
++	if fork == "benchfork" {
++		params.SetupTestConfigCleanup(t)
++		cfg := params.BeaconConfig().Copy()
++		cfg.BenchForkEpoch = 0
++		params.OverrideBeaconConfig(cfg)
++	}
+ 
+ 	testFolders, testsFolderPath := utils.TestFolders(t, config, fork, "sanity/slots/pyspec_tests")
+ 
+ 	for _, folder := range testFolders {
+ 		t.Run(folder.Name(), func(t *testing.T) {
++			helpers.ClearCache()
+ 			preBeaconStateFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "pre.ssz_snappy")
+ 			require.NoError(t, err)
+ 			preBeaconStateSSZ, err := snappy.Decode(nil /* dst */, preBeaconStateFile)
+@@ -52,8 +65,22 @@ func RunSlotProcessingTestsForFork(t *testing.T, config, fork string) {
+ 			require.NoError(t, err, "Failed to decompress")
+ 			postBeaconState := &ethpb.BeaconStateGloas{}
+ 			require.NoError(t, postBeaconState.UnmarshalSSZ(postBeaconStateSSZ), "Failed to unmarshal")
++			// Optional time bound of a vector (meta.yaml `max_seconds`): the hidden vectors of tasks with a performance requirement.
++			maxSeconds := uint64(0)
++			if metaFile, err := util.BazelFileBytes(testsFolderPath, folder.Name(), "meta.yaml"); err == nil {
++				meta := &struct {
++					MaxSeconds uint64 `json:"max_seconds"`
++				}{}
++				if err := utils.UnmarshalYaml(metaFile, meta); err == nil {
++					maxSeconds = meta.MaxSeconds
++				}
++			}
++			start := time.Now()
+ 			postState, err := transition.ProcessSlots(context.Background(), beaconState, beaconState.Slot().Add(slotsCount))
+ 			require.NoError(t, err)
++			if maxSeconds > 0 && time.Since(start) > time.Duration(maxSeconds)*time.Second {
++				t.Fatalf("slot processing took %v, bound is %ds", time.Since(start), maxSeconds)
++			}
+ 
+ 			container, err := state_native.ContainerFrom[*ethpb.BeaconStateGloas](postState.ToContainer())
+ 			require.NoError(t, err)
+diff --git a/testing/spectest/utils/config.go b/testing/spectest/utils/config.go
+index 35983d65273e033d75a1ac77739b48289f00bb6f..5c5cd27862591fa7eadc16d62e058e68091d0357 100644
+--- a/testing/spectest/utils/config.go
++++ b/testing/spectest/utils/config.go
+@@ -11,13 +11,30 @@ import (
+ 
+ // SetConfig sets the global params for spec tests depending on the option chosen.
+ // Provides reset function allowing to get back to the previous configuration at the end of a test.
++// BenchForkFromGenesis makes SetConfig schedule BenchFork at epoch 0 (tests of the benchfork vectors).
++var BenchForkFromGenesis bool
++
++// UseBenchFork turns BenchForkFromGenesis on for the duration of the test.
++func UseBenchFork(t testing.TB) {
++	BenchForkFromGenesis = true
++	t.Cleanup(func() { BenchForkFromGenesis = false })
++}
++
+ func SetConfig(t testing.TB, config string) error {
+ 	switch config {
+ 	case "minimal":
+-		params.OverrideBeaconConfig(params.MinimalSpecConfig().Copy())
++		cfg := params.MinimalSpecConfig().Copy()
++		if BenchForkFromGenesis {
++			cfg.BenchForkEpoch = 0
++		}
++		params.OverrideBeaconConfig(cfg)
+ 		return nil
+ 	case "mainnet":
+-		params.OverrideBeaconConfig(params.MainnetConfig())
++		cfg := params.MainnetConfig().Copy()
++		if BenchForkFromGenesis {
++			cfg.BenchForkEpoch = 0
++		}
++		params.OverrideBeaconConfig(cfg)
+ 		return nil
+ 	case "":
+ 		return errors.New("no config provided")

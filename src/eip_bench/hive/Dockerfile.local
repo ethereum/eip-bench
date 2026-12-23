@@ -1,0 +1,17 @@
+# Hive client Dockerfile (replaces clients/go-ethereum/Dockerfile.local in the per-attempt staging dir).
+# Same as upstream, except geth comes from the prebuilt candidate image instead of an in-Hive build.
+FROM __CAND_IMAGE__ AS cand
+
+FROM alpine:3.24.3@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+RUN apk add --update bash curl jq
+COPY --from=cand /geth /usr/local/bin/geth
+RUN /usr/local/bin/geth console --exec 'console.log(admin.nodeInfo.name)' --maxpeers=0 --nodiscover --dev 2>/dev/null | head -1 > /version.txt
+ADD geth.sh /geth.sh
+ADD mapper.jq /mapper.jq
+RUN chmod +x /geth.sh
+RUN mkdir /hive-bin
+ADD enode.sh /hive-bin/enode.sh
+RUN chmod +x /hive-bin/enode.sh
+ADD genesis.json /genesis.json
+EXPOSE 8545 8546 8547 8551 30303 30303/udp
+ENTRYPOINT ["/geth.sh"]

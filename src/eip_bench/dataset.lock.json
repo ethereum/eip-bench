@@ -1,0 +1,32 @@
+{
+  "files": {
+    "private/README.md": "3046497d1a7280d19b9de5e0809d28e0a97fb224d2aaaa56763d9ea45f498faf",
+    "private/large/cl.parquet": "33168e780be6600a4e89762eb9abe0c2489aa0be7632be929c924c405ea1d177",
+    "private/large/cross.parquet": "32b5fe1399fb9d1eb5d57c808650818299c9d6365cb7208f7997fd780b7f4cae",
+    "private/large/el.parquet": "58ceb3c7a908d5a8969e3de4326dbd5b4787fff1b4fdb1dfb1e201bf0706f010",
+    "private/medium/cl.parquet": "1fecfe5c3f8da09aba6dc5025fc8a0220523ebb9e5ef6ce71b4da469498738bf",
+    "private/medium/cross.parquet": "9f7d5977b056768af0329ce6babc8f9637954c762ba5e46f3214b2bb54b102f8",
+    "private/medium/el.parquet": "9be3a2b3cad4520d5d4330b1be42e74b49866a0429a88f21974250c404ab1898",
+    "private/references.parquet": "19b375c938c4163db757e76e5c371bf44234696ea4c68c253613d9990de942ab",
+    "private/small/cl.parquet": "400059fe663244582df9a4c4169691571619a7363516c45fb797d9c27ada3552",
+    "private/small/cross.parquet": "06fb7075287523d8395201e39bc8638720c3f92088ad5c7a8428d48c0cdb05b9",
+    "private/small/el.parquet": "aa1ea843e409ad5db8320d2bf2da6157e765dec69615069854dfd186b4c0dbdd",
+    "private/testset.lock.json": "c1fa40247e8c876be712fac9d791beb9b65d8ee1357f81213d940324b484d50d",
+    "public/README.md": "8e8cedaef1c030cb8102e758cb98c2e9d0f4fb2d04cbfb67174dd8f4a7696d5a",
+    "public/large/cl.parquet": "a4b0b4e98fb1ceee69b97ee52261f939451db410fe433d405547c7533a55fd94",
+    "public/large/cross.parquet": "7210495cf28c4aa41136dd4519f012fcf4862547d28c7d92312051c4f73e033e",
+    "public/large/el.parquet": "53a00fe2ea5713049bf11ecc2ad05d3a49377e45a78f4eb7c53d60c670645275",
+    "public/medium/cl.parquet": "8dad4e15d688d365f7d65ede015722be39092bfa32ff1f0ed843a41d76322246",
+    "public/medium/cross.parquet": "ce71946adf0b3d66c0061b9e565eec57323f5a76cf41b935fbc5e269e4225068",
+    "public/medium/el.parquet": "37b75c42d273f04de56a7202d5032ee8adb3c38308ddf7230f75b1e6ff3a9dce",
+    "public/small/cl.parquet": "80fc2ae819313f6ab49b02dd7a4732bf0e3f17a942446364219feee66f3a85b8",
+    "public/small/cross.parquet": "f9511e1bbf34f8e59999745605e4e600a6dfe5f541309f7946c6ea127a2c4f4c",
+    "public/small/el.parquet": "bdece53266c7208957d399263a2ca42488f97e6b916dd5d3b7ba0c61704ee428"
+  },
+  "format": 1,
+  "harness_version": "d4ce66d50e37e70679eeba762db2322a6280c714",
+  "revision": "bfc7d68626bda29a18d4a71abc7878bdc2ac4ad30478e04e5d2348101a60fcd1",
+  "tasks": 195,
+  "testset_digest": "631c250e61b0139c0d9ccfb9b59c17c0932fca3800e29e9dfddaf7eebe5f02ac",
+  "testset_version": 6
+}
